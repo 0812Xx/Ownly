@@ -4,6 +4,8 @@
   initPalette();
   initBuildingPalette();
   loadAndSimulateOffline();
+  applyDailyCoinTopUp();
+  syncPerfPills();
   initGiftGrid();
   refreshWorldUI();
   updateCoinBadges();
@@ -16,7 +18,7 @@
   function gameLoop(now) {
     const dt = Math.min(0.1, (now - lastTime) / 1000);
     lastTime = now;
-    if (now - lastAutosaveAt > 20000) { lastAutosaveAt = now; saveIslandState(); }
+    if (now - lastAutosaveAt > 20000) { lastAutosaveAt = now; applyDailyCoinTopUp(); saveIslandState(); }
 
     updateSimulation(dt);
     drawPixelIsland(now / 1000);
