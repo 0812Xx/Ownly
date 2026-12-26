@@ -15,7 +15,6 @@
   let currentWorldId = 'all';
   let coins = 500;
   let inventory = {};
-  let lastCoinDay = 0;
   let lastCoinTopUpDate = '';
   let hasPlayerSelf = false;
   let perfMode = null; // 'high' | 'low'，null = 未揀（第一次入 game 喺歡迎版面揀）
@@ -292,7 +291,10 @@
   // 每日島幣補底（金錢系統定案）：餘額低於門檻時每日補回門檻，
   // 基本食物永遠買得起，不會卡關；只補底、不累積，避免刷錢。
   const COIN_DAILY_FLOOR = 100;
+  let lastCoinTopUpCheckAt = 0;
   function applyDailyCoinTopUp() {
+    if (Date.now() - lastCoinTopUpCheckAt < 60000 && lastCoinTopUpDate) return false;
+    lastCoinTopUpCheckAt = Date.now();
     const now = new Date();
     const today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
     if (lastCoinTopUpDate === today) return false;
