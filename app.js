@@ -3,7 +3,7 @@
    源碼喺 src/ 入面按模組拆開（清單見 src/modules.txt）。
    改完模組要跑：python3 tools/build.py
    模組：00-boot-sound.js, 01-core-state.js, 02-utils-relationships.js, 03-personality.js, 04-pixel-editor.js, 05-height.js, 06-creator.js, 07-guide-roster.js, 07b-parallel-worlds.js, 08-shop.js, 08b-buildings.js, 08c-saves-start.js, 09-scene-render.js, 10-resident-behaviour.js, 11-main-loop.js
-   源碼 sha256（前16位）：6d989e7943b31e4b
+   源碼 sha256（前16位）：a3683bc713f5ce06
    ============================================================ */
 (() => {
   const STORAGE_KEY = 'pixel_island_life_save_v1';
@@ -68,7 +68,19 @@
   let coins = 500;
   let inventory = {};
   let lastCoinDay = 0;
+  let lastCoinTopUpDate = '';
   let hasPlayerSelf = false;
+  let perfMode = null; // 'high' | 'low'，null = 未揀（第一次入 game 喺歡迎版面揀）
+  const PERF_RESIDENT_CAPS = { low: 24, high: 60 };
+  function residentCap() { return PERF_RESIDENT_CAPS[perfMode] || PERF_RESIDENT_CAPS.high; }
+  function recommendedPerfMode() {
+    const cores = navigator.hardwareConcurrency || 8;
+    const mem = navigator.deviceMemory || 8;
+    return (cores <= 4 || mem <= 4) ? 'low' : 'high';
+  }
+  function perfModeLabel(mode) {
+    return mode === 'low' ? `低配置（最多 ${PERF_RESIDENT_CAPS.low} 位居民）` : `高配置（最多 ${PERF_RESIDENT_CAPS.high} 位居民）`;
+  }
   let creatingSelfMode = false;
   let editingResidentId = null;
   let editorPersonalityDirty = false;
@@ -329,6 +341,22 @@
     if (shopText) shopText.textContent = `🪙 島幣：${coins}`;
   }
 
+  // 每日島幣補底（金錢系統定案）：餘額低於門檻時每日補回門檻，
+  // 基本食物永遠買得起，不會卡關；只補底、不累積，避免刷錢。
+  const COIN_DAILY_FLOOR = 100;
+  function applyDailyCoinTopUp() {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+    if (lastCoinTopUpDate === today) return false;
+    lastCoinTopUpDate = today;
+    if (coins >= COIN_DAILY_FLOOR) return false;
+    coins = COIN_DAILY_FLOOR;
+    updateCoinBadges();
+    addLog(`🪙 每日島幣補底：餘額已補回 ${COIN_DAILY_FLOOR} 島幣，基本食物隨時買得起。`);
+    saveIslandState();
+    return true;
+  }
+
   /* =========================================================
      2. 工具函式、關係系統與離線進度
   ========================================================= */
@@ -338,6 +366,39 @@
 
   function cloneGrid(grid) {
     return grid.map(row => [...row]);
+  }
+
+  // 全局自動描邊：所有繪畫場景（居民／建築／之後的服裝、食物）共用。
+  // 在輪廓外一格的透明位置填上描邊色（八方向），不覆蓋已有像素。
+  // 回傳 { grid, added }；added 為 0 代表無可描邊位置（空白或貼滿畫布）。
+  // 全局填色：所有繪畫場景共用，就地修改 grid
+  function floodFillGrid(grid, startX, startY, replacement) {
+    const h = grid.length, w = h ? grid[0].length : 0;
+    if (startX < 0 || startX >= w || startY < 0 || startY >= h) return;
+    const target = grid[startY][startX];
+    if (target === replacement) return;
+    const stack = [[startX, startY]];
+    while (stack.length) {
+      const [x, y] = stack.pop();
+      if (x < 0 || x >= w || y < 0 || y >= h || grid[y][x] !== target) continue;
+      grid[y][x] = replacement;
+      stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+    }
+  }
+  function outlineGrid(grid, color) {
+    const h = grid.length, w = h ? grid[0].length : 0;
+    const out = cloneGrid(grid);
+    let added = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (grid[y][x]) continue;
+      let near = false;
+      for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx >= 0 && nx < w && ny >= 0 && ny < h && grid[ny][nx]) { near = true; break; }
+      }
+      if (near) { out[y][x] = color; added++; }
+    }
+    return { grid: out, added };
   }
 
   function getPronounLabel(p) {
@@ -372,8 +433,53 @@
   function attractionTargetForPronoun(p) {
     if (p === 'he') return 'men';
     if (p === 'she') return 'women';
-    if (p === 'they') return 'nonbinary';
-    return null;
+    // 他／她以外（他們、祂、牠／它）一律歸納為非二元者，按取向戀愛
+    return 'nonbinary';
+  }
+  function isAttractedTo(a, b) {
+    if (!a || !b) return false;
+    return normalizeAttractions(a.attractions).includes(attractionTargetForPronoun(b.pronoun));
+  }
+
+  // 生日／年齡／星座（只作記錄顯示，不影響性格與關係）
+  // birth = { year, month, day, yearKnown }；yearKnown=false 代表玩家只填年齡，
+  // year 為推算出生年，年齡仍隨生日增長。month/day 可為 null（只填年齡）。
+  function normalizeBirth(b) {
+    if (!b || typeof b !== 'object') return null;
+    const year = Number.isInteger(b.year) ? b.year : null;
+    let month = Number.isInteger(b.month) && b.month >= 1 && b.month <= 12 ? b.month : null;
+    let day = Number.isInteger(b.day) && b.day >= 1 && b.day <= 31 ? b.day : null;
+    if (month && day) {
+      const maxDay = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+      if (day > maxDay) day = maxDay;
+    } else { month = null; day = null; }
+    if (year === null && month === null) return null;
+    return { year, month, day, yearKnown: Boolean(b.yearKnown && year !== null) };
+  }
+  function residentAge(r, today = new Date()) {
+    const b = normalizeBirth(r && r.birth);
+    if (!b || b.year === null) return null;
+    let age = today.getFullYear() - b.year;
+    if (b.month && (today.getMonth() + 1 < b.month || (today.getMonth() + 1 === b.month && today.getDate() < b.day))) age--;
+    return Math.max(0, age);
+  }
+  function zodiacFor(month, day) {
+    if (!month || !day) return null;
+    const names = ['摩羯座','水瓶座','雙魚座','白羊座','金牛座','雙子座','巨蟹座','獅子座','處女座','天秤座','天蠍座','射手座','摩羯座'];
+    const starts = [20, 19, 21, 20, 21, 22, 23, 23, 23, 24, 23, 22];
+    return day < starts[month - 1] ? names[month - 1] : names[month];
+  }
+  function birthLabel(r) {
+    const b = normalizeBirth(r && r.birth);
+    if (!b) return '生日：未設定';
+    const age = residentAge(r);
+    const zodiac = zodiacFor(b.month, b.day);
+    const date = b.month ? `${b.yearKnown ? b.year + '年' : ''}${b.month}月${b.day}日` : '';
+    return `🎂 ${date}${age !== null ? ` · ${age}歲` : ''}${zodiac ? ` · ${zodiac}` : ''}`.replace('🎂  ·', '🎂 ');
+  }
+  function isBirthdayToday(r, today = new Date()) {
+    const b = normalizeBirth(r && r.birth);
+    return Boolean(b && b.month === today.getMonth() + 1 && b.day === today.getDate());
   }
 
   function getDisplayName(resident) {
@@ -388,13 +494,31 @@
   }
 
   function canRomance(a, b) {
-    const aAttr = normalizeAttractions(a.attractions);
-    const bAttr = normalizeAttractions(b.attractions);
-    const bTarget = attractionTargetForPronoun(b.pronoun);
-    const aTarget = attractionTargetForPronoun(a.pronoun);
-    const aLikesB = Boolean(bTarget && aAttr.includes(bTarget));
-    const bLikesA = Boolean(aTarget && bAttr.includes(aTarget));
-    return aLikesB && bLikesA;
+    return isAttractedTo(a, b) && isAttractedTo(b, a);
+  }
+
+  // 單向階段：取向唔符合嗰一方唔會進入曖昧，只會係摯友；
+  // 符合嗰一方可以單向曖昧。戀人必須雙向取向都符合。
+  function getRelationshipStageFor(a, b, score) {
+    if (!a || !b) return getRelationshipStage(score);
+    if (score >= 75 && canRomance(a, b)) return '戀人';
+    if (score >= 50) {
+      if (canRomance(a, b)) return '曖昧／摯友';
+      return isAttractedTo(a, b) ? '單向曖昧' : '摯友';
+    }
+    if (score >= 25) return '好朋友';
+    return '初識';
+  }
+  // 雙人共用顯示（合拍館、日誌）：唔偏向任何一方
+  function getRelationshipStagePair(a, b, score) {
+    if (!a || !b) return getRelationshipStage(score);
+    if (score >= 75 && canRomance(a, b)) return '戀人';
+    if (score >= 50) {
+      if (canRomance(a, b)) return '曖昧／摯友';
+      return (isAttractedTo(a, b) || isAttractedTo(b, a)) ? '單向曖昧／摯友' : '摯友';
+    }
+    if (score >= 25) return '好朋友';
+    return '初識';
   }
 
   const relationshipTheatreQueue = [];
@@ -476,8 +600,8 @@
     a.relationships[b.id] = nextScore;
     b.relationships[a.id] = nextScore;
 
-    const prevStage = getRelationshipStage(prevA);
-    const nextStage = getRelationshipStage(nextScore);
+    const prevStage = getRelationshipStagePair(a, b, prevA);
+    const nextStage = getRelationshipStagePair(a, b, nextScore);
     if (prevStage !== nextStage && ['好朋友','戀人'].includes(nextStage)) {
       addLog(nextStage === '戀人'
         ? `💞 <strong>${getDisplayName(a)}</strong> 與 <strong>${getDisplayName(b)}</strong> 成為戀人。`
@@ -713,7 +837,9 @@
         lastSavedAt: Date.now(),
         gameMinutes,
         hasPlayerSelf,
+        perfMode,
         coins,
+        lastCoinTopUpDate,
         inventory,
         groups,
         currentWorldId,
@@ -758,6 +884,7 @@
           dislikedFoods: residentDislikedFoods(r),
           moveStyle: normalizeMoveStyle(r.moveStyle),
           heightCm: r.heightCm,
+          birth: normalizeBirth(r.birth),
           personality: r.personality,
           traits: r.traits || (r.personality && r.personality.traits) || null,
           grid: encodeGridForSave(r.grid),
@@ -812,9 +939,11 @@
       const data = JSON.parse(raw);
 
       hasPlayerSelf = Boolean(data.hasPlayerSelf);
+      perfMode = ['high','low'].includes(data.perfMode) ? data.perfMode : null;
       gameMinutes = typeof data.gameMinutes === 'number' ? data.gameMinutes : 8 * 60;
       lastCoinDay = Math.floor(gameMinutes / 1440);
       coins = Number.isFinite(data.coins) ? Math.max(0, Math.floor(data.coins)) : 500;
+      lastCoinTopUpDate = typeof data.lastCoinTopUpDate === 'string' ? data.lastCoinTopUpDate : '';
       GIFTS.forEach(g => {
         inventory[g.id] = Math.max(0, Math.floor(Number(data.inventory && data.inventory[g.id]) || 0));
       });
@@ -841,6 +970,7 @@
           favoriteFoods: residentFavoriteFoods(rd),
           dislikedFoods: residentDislikedFoods(rd),
           moveStyle: normalizeMoveStyle(rd.moveStyle),
+          birth: normalizeBirth(rd.birth),
           traits: rd.traits || (rd.personality && rd.personality.traits) || null,
           personality: (rd.traits || (rd.personality && rd.personality.traits)) ? classifyPersonality(rd.traits || rd.personality.traits) : rd.personality,
           worldPositions,
@@ -1294,6 +1424,23 @@
     renderDrawCanvas();
   });
 
+  // 自動描邊：以所有可見圖層合成的輪廓為準，描邊寫入目前圖層，顏色用目前選取色
+  document.getElementById('btnAutoOutline').addEventListener('click', () => {
+    const composite = compositePixelGrid();
+    const { grid: outlined, added } = outlineGrid(composite, currentColor);
+    if (!added) { showHint('沒有可描邊的位置：請先繪製內容，並在輪廓外留一格空間'); return; }
+    undoStack.push(cloneGrid(pixelGrid)); redoStack = [];
+    const next = cloneGrid(pixelGrid);
+    for (let y = 0; y < gridH; y++) for (let x = 0; x < gridW; x++) {
+      if (!composite[y][x] && outlined[y][x]) next[y][x] = outlined[y][x];
+    }
+    pixelGrid = next; syncActiveLayerGrid();
+    if (pixelLayers[activeLayerIndex] && !pixelLayers[activeLayerIndex].visible) {
+      pixelLayers[activeLayerIndex].visible = true; renderLayerList();
+    }
+    renderDrawCanvas();
+  });
+
   // 復原（Undo）與下一筆（Redo）
   document.getElementById('btnUndo').addEventListener('click', () => {
     if (undoStack.length > 0) {
@@ -1470,17 +1617,6 @@
     }
   }
 
-  function floodFill(startX, startY, targetColor, replacementColor) {
-    if (targetColor === replacementColor) return;
-    const stack = [[startX, startY]];
-    while (stack.length > 0) {
-      const [x, y] = stack.pop();
-      if (x < 0 || x >= gridW || y < 0 || y >= gridH) continue;
-      if (pixelGrid[y][x] !== targetColor) continue;
-      pixelGrid[y][x] = replacementColor;
-      stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
-    }
-  }
 
   function layerBBox() {
     let minX = gridW, minY = gridH, maxX = -1, maxY = -1;
@@ -1547,7 +1683,7 @@
     }
 
     if (currentTool === 'fill') {
-      floodFill(gx, gy, pixelGrid[gy][gx], currentColor);
+      floodFillGrid(pixelGrid, gx, gy, currentColor);
       renderDrawCanvas();
       return;
     }
@@ -1669,12 +1805,12 @@
       heightCompareCtx.fillText(`${cm}cm`, 4, y - 2);
     });
 
-    const existingSample = visibleResidents().filter(r => r.id !== editingResidentId).sort((a,b) => Math.abs(a.heightCm - newHeightCm) - Math.abs(b.heightCm - newHeightCm)).slice(0, 4);
+    const existingSample = visibleResidents().filter(r => r.id !== editingResidentId).sort((a,b) => Math.abs(a.heightCm - newHeightCm) - Math.abs(b.heightCm - newHeightCm)).slice(0, 2);
     const hintEl = document.getElementById('heightCompareHint');
     if (existingSample.length === 0) {
       hintEl.textContent = '目前島上尚無其他居民，此處顯示標準公分刻度';
     } else {
-      hintEl.textContent = `最多同框 4 位現有居民＋正在設定的一位；人多時自動挑身高最接近的 4 位`;
+      hintEl.textContent = `最多同框三人：2 位現有居民＋正在設定的一位；人多時自動挑身高最接近的 2 位`;
     }
 
     const items = [
@@ -1894,6 +2030,7 @@
     renderFavoriteFoodPills();
     selectedMoveStyle = residentToEdit ? normalizeMoveStyle(residentToEdit.moveStyle) : 'normal';
     renderMoveStylePills();
+    setBirthInputs(residentToEdit ? residentToEdit.birth : null);
     selectedGroupIds = new Set(residentToEdit
       ? groups.filter(g => g.memberIds.includes(residentToEdit.id)).map(g => g.id)
       : (currentWorldId !== 'all' ? [currentWorldId] : []));
@@ -1913,6 +2050,52 @@
     document.getElementById('rosterModal').classList.remove('open');
     openCreator(false, resident);
   }
+
+  function setBirthInputs(birth) {
+    const b = normalizeBirth(birth);
+    document.getElementById('birthYearInput').value = b && b.yearKnown ? b.year : '';
+    document.getElementById('birthMonthInput').value = b && b.month ? b.month : '';
+    document.getElementById('birthDayInput').value = b && b.day ? b.day : '';
+    document.getElementById('ageInput').value = b && !b.yearKnown ? (residentAge({ birth: b }) ?? '') : '';
+    syncBirthPreview();
+  }
+  // 回傳 { birth } 或 { error }；全部留空 = 未設定
+  function readBirthInputs() {
+    const yearRaw = document.getElementById('birthYearInput').value.trim();
+    const monthRaw = document.getElementById('birthMonthInput').value.trim();
+    const dayRaw = document.getElementById('birthDayInput').value.trim();
+    const ageRaw = document.getElementById('ageInput').value.trim();
+    if (!yearRaw && !monthRaw && !dayRaw && !ageRaw) return { birth: null };
+    const month = monthRaw ? Number(monthRaw) : null;
+    const day = dayRaw ? Number(dayRaw) : null;
+    if ((month === null) !== (day === null)) return { error: '生日月份與日期請一併填寫，或兩者都留空。' };
+    if (month !== null && (month < 1 || month > 12 || day < 1 || day > [31,29,31,30,31,30,31,31,30,31,30,31][month-1])) {
+      return { error: '生日日期不正確，請檢查月份與日期。' };
+    }
+    const today = new Date();
+    if (yearRaw) {
+      const year = Number(yearRaw);
+      if (!Number.isInteger(year) || year < 1900 || year > today.getFullYear()) return { error: '出生年份不正確。' };
+      return { birth: normalizeBirth({ year, month, day, yearKnown: true }) };
+    }
+    if (ageRaw) {
+      const age = Number(ageRaw);
+      if (!Number.isInteger(age) || age < 0 || age > 150) return { error: '年齡請填 0–150 之間的整數。' };
+      // 推算出生年：今年生日未到就再減一年，之後年齡隨生日自動增長
+      const passed = month !== null && (today.getMonth() + 1 > month || (today.getMonth() + 1 === month && today.getDate() >= day));
+      const year = today.getFullYear() - age - (month !== null && !passed ? 1 : 0);
+      return { birth: normalizeBirth({ year, month, day, yearKnown: false }) };
+    }
+    return { error: '請填寫出生年份，或填寫年齡。' };
+  }
+  function syncBirthPreview() {
+    const el = document.getElementById('birthPreview');
+    const { birth, error } = readBirthInputs();
+    el.textContent = error ? '' : (birth ? birthLabel({ birth }) : '');
+  }
+  ['birthYearInput','birthMonthInput','birthDayInput','ageInput'].forEach(id => {
+    document.getElementById(id).addEventListener('input', syncBirthPreview);
+  });
 
   function syncAttractionPills() {
     document.querySelectorAll('.attr-pill').forEach(p => {
@@ -1995,6 +2178,8 @@
     const heightCm = Number(heightSlider.value);
     const calculatedPersonality = calculatePersonality();
     const attractionsArr = Array.from(selectedAttractions);
+    const birthResult = readBirthInputs();
+    if (birthResult.error) { gameAlert(birthResult.error); return; }
 
     if (editingResidentId) {
       const resident = residents.find(r => r.id === editingResidentId);
@@ -2008,6 +2193,7 @@
       delete resident.favoriteFood; delete resident.dislikedFood;
       resident.moveStyle = selectedMoveStyle;
       resident.heightCm = heightCm;
+      resident.birth = birthResult.birth;
       // 舊存檔未有性格滑桿數值；未郁過滑桿就保留原本性格，避免一開編輯就被改寫
       if (editorPersonalityDirty || resident.traits) {
         resident.personality = calculatedPersonality;
@@ -2035,6 +2221,10 @@
       return;
     }
 
+    if (residents.length >= residentCap()) {
+      gameAlert(`已達到居民上限（${residentCap()} 位）。如裝置效能夠，可在存檔管理改為高配置後再新增。`);
+      return;
+    }
     const finalName = rawName || (creatingSelfMode ? '我' : `居民${residents.length + 1}號`);
     const personality = calculatedPersonality;
     const startPoint = randomIslandPoint(0.68);
@@ -2050,6 +2240,7 @@
       dislikedFoods: [...selectedDislikedFoods],
       moveStyle: selectedMoveStyle,
       heightCm,
+      birth: birthResult.birth,
       personality,
       traits: personality.traits,
       grid: cloneGrid(finalGrid),
@@ -2112,17 +2303,47 @@
   /* =========================================================
      7. 開場引導與居民名單
   ========================================================= */
+  let guidePerfChoice = null;
+  function syncPerfPills() {
+    const current = guidePerfChoice || perfMode || recommendedPerfMode();
+    document.querySelectorAll('#perfModeGroup .radio-pill').forEach(p => p.classList.toggle('active', p.dataset.perf === current));
+    document.querySelectorAll('#perfModeGroupSave .radio-pill').forEach(p => p.classList.toggle('active', p.dataset.perf === (perfMode || recommendedPerfMode())));
+    const rec = document.getElementById('perfRecommendText');
+    if (rec) rec.textContent = `按你的裝置估計，推薦${perfModeLabel(recommendedPerfMode())}。`;
+    const cur = document.getElementById('perfCurrentText');
+    if (cur) cur.textContent = `目前居民 ${residents.length} 位；${perfMode ? '目前為' + perfModeLabel(perfMode) : '尚未選擇配置，預設按推薦'}。改為低配置不會刪除現有居民，只會限制新增。`;
+  }
+  document.querySelectorAll('#perfModeGroup .radio-pill').forEach(p => {
+    p.addEventListener('click', () => { guidePerfChoice = p.dataset.perf; syncPerfPills(); });
+  });
+  document.querySelectorAll('#perfModeGroupSave .radio-pill').forEach(p => {
+    p.addEventListener('click', () => { perfMode = p.dataset.perf; guidePerfChoice = perfMode; syncPerfPills(); saveIslandState(); });
+  });
+  function commitGuidePerfChoice() {
+    perfMode = guidePerfChoice || perfMode || recommendedPerfMode();
+    syncPerfPills(); saveIslandState();
+  }
+  syncPerfPills();
+
   document.getElementById('btnGuideCreateSelf').addEventListener('click', () => {
+    commitGuidePerfChoice();
     document.getElementById('guideModal').classList.remove('open');
     openCreator(true);
   });
 
   document.getElementById('btnGuideCreateOther').addEventListener('click', () => {
+    commitGuidePerfChoice();
     document.getElementById('guideModal').classList.remove('open');
     openCreator(false);
   });
 
-  document.getElementById('btnOpenCreator').addEventListener('click', () => openCreator(false));
+  document.getElementById('btnOpenCreator').addEventListener('click', () => {
+    if (residents.length >= residentCap()) {
+      gameAlert(`已達到${perfModeLabel(perfMode || recommendedPerfMode())}的居民上限（${residents.length} 位）。如裝置效能夠，可在存檔管理改為高配置。`);
+      return;
+    }
+    openCreator(false);
+  });
 
   const rosterModal = document.getElementById('rosterModal');
 
@@ -2138,7 +2359,7 @@
         const rels = Object.entries(r.relationships || {})
           .map(([otherId, score]) => {
             const other = residents.find(x => x.id === otherId);
-            return other ? `${getDisplayName(other)}：${getRelationshipStage(score)}` : null;
+            return other ? `${getDisplayName(other)}：${getRelationshipStageFor(r, other, score)}` : null;
           })
           .filter(Boolean)
           .slice(0, 2)
@@ -2151,7 +2372,7 @@
               ${r.isSelf ? `⭐ 你（${escapeHtml(r.name)}）` : escapeHtml(r.name)}
             </div>
             <div style="font-size:12px; color:#6e5d5f;">
-              ${getPronounLabel(r.pronoun)} · ${r.heightCm} cm
+              ${getPronounLabel(r.pronoun)} · ${r.heightCm} cm${normalizeBirth(r.birth) ? `<br>${birthLabel(r)}` : ''}
             </div>
             <div style="font-size:11px; color:#ff5d8f; font-weight:700;">
               ${getAttractionsLabel(r.attractions)}
@@ -2313,7 +2534,7 @@
       return;
     }
     document.getElementById('followName').textContent = r.isSelf ? `⭐ 你（${r.name}）` : r.name;
-    document.getElementById('followMeta').textContent = `${getPronounLabel(r.pronoun)} · ${r.heightCm}cm`;
+    document.getElementById('followMeta').textContent = `${getPronounLabel(r.pronoun)} · ${r.heightCm}cm${normalizeBirth(r.birth) ? ' · ' + birthLabel(r) : ''}`;
     document.getElementById('followAttrText').textContent = getAttractionsLabel(r.attractions);
     const groupNames = residentGroupNames(r);
     document.getElementById('followExtraText').textContent =
@@ -2333,7 +2554,7 @@
         relEntries.map(([otherId, score]) => {
           const other = residents.find(x => x.id === otherId);
           if (!other) return '';
-          return `<div class="rel-item"><span>${getDisplayName(other)}</span><strong>${getRelationshipStage(score)} (${score})</strong></div>`;
+          return `<div class="rel-item"><span>${getDisplayName(other)}</span><strong>${getRelationshipStageFor(r, other, score)} (${score})</strong></div>`;
         }).join('');
     }
 
@@ -2653,7 +2874,7 @@
 
   function buyGift(gift) {
     if (coins < gift.price) {
-      gameAlert(`島幣不足：${gift.name} 要 ${gift.price} 島幣，你而家有 ${coins}。居民互動可以賺島幣，每日亦有 100 津貼。`);
+      gameAlert(`島幣不足：${gift.name} 需要 ${gift.price} 島幣，你目前有 ${coins}。居民互動可以賺取島幣，餘額低於 ${COIN_DAILY_FLOOR} 時每日會自動補底。`);
       return;
     }
     coins -= gift.price;
@@ -2941,7 +3162,7 @@
         setTimeout(()=>{
           if(!document.body.contains(stage))return;
           const chance=compatibilityChance(a,b),score=a.relationships?.[b.id]||0;
-          stage.innerHTML=`<div class="compat-faces"><canvas id="compatFaceA" width="96" height="96"></canvas><span>💞</span><canvas id="compatFaceB" width="96" height="96"></canvas></div><p><strong>${escapeHtml(getDisplayName(a))}</strong> × <strong>${escapeHtml(getDisplayName(b))}</strong></p><div class="compat-result">${chance}%</div><p>合拍度估算 · 目前關係：${getRelationshipStage(score)}（關係度 ${Math.round(score)}）</p><small>按性格、相識時間、互動次數、關係度和取向估算；不是保證，關係仍要慢慢發展。</small>`;
+          stage.innerHTML=`<div class="compat-faces"><canvas id="compatFaceA" width="96" height="96"></canvas><span>💞</span><canvas id="compatFaceB" width="96" height="96"></canvas></div><p><strong>${escapeHtml(getDisplayName(a))}</strong> × <strong>${escapeHtml(getDisplayName(b))}</strong></p><div class="compat-result">${chance}%</div><p>合拍度估算 · 目前關係：${getRelationshipStagePair(a, b, score)}（關係度 ${Math.round(score)}）</p><small>按性格、相識時間、互動次數、關係度和取向估算；不是保證，關係仍要慢慢發展。</small>`;
           drawPixelSprite(stage.querySelector('#compatFaceA').getContext('2d'),a.grid,a.gridW,a.gridH,8,4,80,88);
           drawPixelSprite(stage.querySelector('#compatFaceB').getContext('2d'),b.grid,b.gridW,b.gridH,8,4,80,88);
           button.disabled=false;button.textContent='💞 重新計算';
@@ -3137,6 +3358,7 @@
       selectedMoveStyle = normalizeMoveStyle(st.moveStyle); renderMoveStylePills();
       if (Number.isFinite(st.heightCm)) heightSlider.value = Math.max(Number(heightSlider.min), Math.min(Number(heightSlider.max), st.heightCm));
       if (st.traits) { setTraitSliders(st.traits); editorPersonalityDirty = true; }
+      setBirthInputs(st.birth || null);
     }
     renderLayerList(); syncCanvasSizeControls();
     setTimeout(() => { fitDrawCanvasToViewport(); renderDrawCanvas(); }, 30);
@@ -3638,13 +3860,13 @@
   }
   document.getElementById('btnExportResident').addEventListener('click', () => {
     const r = residents.find(v => v.id === displayResidentId()); if (!r) return;
-    exportOwnlyAsset('resident', r.name, { grid: r.grid, gridW: r.gridW, gridH: r.gridH, settings: { pronoun: r.pronoun, attractions: r.attractions || [], favoriteFoods: residentFavoriteFoods(r), dislikedFoods: residentDislikedFoods(r), moveStyle: r.moveStyle || 'normal', heightCm: r.heightCm || 160, traits: r.traits || (r.personality && r.personality.traits) || null } });
+    exportOwnlyAsset('resident', r.name, { grid: r.grid, gridW: r.gridW, gridH: r.gridH, settings: { pronoun: r.pronoun, attractions: r.attractions || [], favoriteFoods: residentFavoriteFoods(r), dislikedFoods: residentDislikedFoods(r), moveStyle: r.moveStyle || 'normal', heightCm: r.heightCm || 160, birth: normalizeBirth(r.birth), traits: r.traits || (r.personality && r.personality.traits) || null } });
   });
   document.getElementById('btnExportCreatorResident').addEventListener('click', () => {
     const finalGrid = compositePixelGrid();
     if (!hasAnyPixel(finalGrid)) { gameAlert('請先在畫布上畫出角色的外觀！'); switchCreatorStep(1); return; }
     const name = document.getElementById('residentNameInput').value.trim() || '未命名居民';
-    exportOwnlyAsset('resident', name, { grid: finalGrid, gridW, gridH, settings: { pronoun: selectedPronoun, attractions: Array.from(selectedAttractions), favoriteFoods: [...selectedFavoriteFoods], dislikedFoods: [...selectedDislikedFoods], moveStyle: selectedMoveStyle, heightCm: Number(heightSlider.value), traits: calculatePersonality().traits } });
+    exportOwnlyAsset('resident', name, { grid: finalGrid, gridW, gridH, settings: { pronoun: selectedPronoun, attractions: Array.from(selectedAttractions), favoriteFoods: [...selectedFavoriteFoods], dislikedFoods: [...selectedDislikedFoods], moveStyle: selectedMoveStyle, heightCm: Number(heightSlider.value), birth: readBirthInputs().birth || null, traits: calculatePersonality().traits } });
   });
   const exportBuildingDrawing = assetType => () => {
     if (!hasAnyPixel(buildingGrid)) { gameAlert('請先畫出建築外觀。'); return; }
@@ -3927,6 +4149,15 @@
     buildingRedoStack = [];
   }
 
+  // 自動描邊（與居民繪畫共用 outlineGrid），顏色用目前選取色
+  document.getElementById('btnBuildingAutoOutline').addEventListener('click', () => {
+    const { grid: outlined, added } = outlineGrid(buildingGrid, buildingColor);
+    if (!added) { showHint('沒有可描邊的位置：請先繪製內容，並在輪廓外留一格空間'); return; }
+    pushBuildingUndo();
+    buildingGrid = outlined;
+    renderBuildingEditor();
+  });
+
   function buildingCellFromEvent(e) {
     const rect = buildingDrawCanvas.getBoundingClientRect();
     const x = Math.floor((e.clientX - rect.left) / rect.width * buildingGridSize);
@@ -3935,18 +4166,6 @@
     return { x, y };
   }
 
-  function floodFillBuilding(startX, startY, replacement) {
-    const target = buildingGrid[startY][startX];
-    if (target === replacement) return;
-    const stack = [[startX, startY]];
-    while (stack.length) {
-      const [x, y] = stack.pop();
-      if (x < 0 || y < 0 || x >= buildingGridSize || y >= buildingGridSize) continue;
-      if (buildingGrid[y][x] !== target) continue;
-      buildingGrid[y][x] = replacement;
-      stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
-    }
-  }
 
   function paintBuildingCell(cell) {
     if (!cell) return;
@@ -3959,7 +4178,7 @@
       return;
     }
     if (buildingTool === 'fill') {
-      floodFillBuilding(cell.x, cell.y, buildingColor);
+      floodFillGrid(buildingGrid, cell.x, cell.y, buildingColor);
     } else {
       buildingGrid[cell.y][cell.x] = buildingTool === 'eraser' ? null : buildingColor;
     }
@@ -5850,11 +6069,14 @@
           const dx = r.interiorTargetX - r.interiorX, dy = r.interiorTargetY - r.interiorY, dist = Math.hypot(dx, dy) || 1;
           r.interiorX += dx / dist * 34 * dt; r.interiorY += dy / dist * 18 * dt; r.facing = dx >= 0 ? 1 : -1;
         }
-        if (Math.random() < dt * 0.045) {
-          const lines = ['這裏很舒服。','要不要一起休息？','我喜歡這個房間。','今天過得不錯。','在室內也很開心。'];
+        const occupants = residents.filter(other => other.id !== r.id && other.insideBuildingUid === r.insideBuildingUid);
+        if (Math.random() < dt * 0.045 && talksToSelf(r)) {
+          // 情境邏輯：獨自一人時不說需要有人在旁才成立的句子
+          const lines = occupants.length
+            ? ['這裡很舒服。','要不要一起休息？','我喜歡這個房間。','今天過得不錯。','在室內也很開心。']
+            : ['這裡很舒服。','我喜歡這個房間。','今天過得不錯。','在室內也很開心。','一個人靜靜待著也不錯。'];
           r.speechBubble = lines[Math.floor(Math.random() * lines.length)]; r.speechTimer = 2.6;
         }
-        const occupants = residents.filter(other => other.id !== r.id && other.insideBuildingUid === r.insideBuildingUid);
         if (occupants.length && Math.random() < dt * 0.03) {
           const partner = occupants[Math.floor(Math.random() * occupants.length)];
           r.interiorTargetX = (partner.interiorX || 360) + (r.interiorX < (partner.interiorX || 360) ? -72 : 72);
@@ -5913,7 +6135,7 @@
             const target = pointInIsland(tx, ty, 0.97) ? { x: tx, y: ty } : { x: leader.x, y: leader.y + 10 };
             moveResidentToward(r, target.x, target.y, sharedSpeed * (gap > 58 ? 1.65 : 1.12), dt);
           }
-          r.actionText = `正在與${getDisplayName(partner)}一起散步（${getRelationshipStage(r.relationships[partner.id] || 0)}）`;
+          r.actionText = `正在與${getDisplayName(partner)}一起散步（${getRelationshipStageFor(r, partner, r.relationships[partner.id] || 0)}）`;
           return;
         }
         r.companionId = null;
@@ -6055,6 +6277,13 @@
     if (pointInIsland(nextX, nextY, 0.97) || pointOnBridge(nextX, nextY)) { r.x = nextX; r.y = nextY; }
     return Math.hypot(targetX - r.x, targetY - r.y);
   }
+  // 是否會自言自語跟性格：社交與表情越強越常自言自語，兩者都低就不自言自語
+  function talksToSelf(r) {
+    const traits = r.traits || (r.personality && r.personality.traits) || {};
+    const social = traits.social ?? 4, express = traits.express ?? 5;
+    if (social <= 2 && express <= 3) return false;
+    return Math.random() < Math.max(0.05, Math.min(0.85, 0.1 + (social - 1) * 0.06 + (express - 1) * 0.04));
+  }
   function decideNextAction(r) {
     // 主動去找人：社交性格越強越常發生；優先找關係好、口味相近的人
     const traits = r.traits || (r.personality && r.personality.traits) || {};
@@ -6097,7 +6326,7 @@
         '小島的陽光讓人心情愉快。',
         '想在樹蔭下休息一會兒。'
       ];
-      if (Math.random() < 0.45) {
+      if (talksToSelf(r)) {
         r.speechBubble = thoughts[Math.floor(Math.random() * thoughts.length)];
         r.speechTimer = 3.5;
       }
@@ -6189,7 +6418,9 @@
     const nameB = getDisplayName(b);
     const pronA = getPronounWord(a.pronoun);
     const score = adjustRelationship(a, b, isManualMatch ? 3.5 : 1.8);
-    const stage = getRelationshipStage(score);
+    const stage = getRelationshipStagePair(a, b, score);
+    const stageA = getRelationshipStageFor(a, b, score);
+    const stageB = getRelationshipStageFor(b, a, score);
 
     const sayA = isManualMatch ? `和你在一起真開心！（${stage}）` : `${b.isSelf ? '你' : b.name}，今天天氣真好！`;
     const sayB = isManualMatch ? '我也好喜歡和你一起相處！' : '是啊，我們一起去海邊走走吧！';
@@ -6221,8 +6452,8 @@
         startCompanionWalk(a, b, duration);
       }
     }
-    a.actionText = `正在與${nameB}互動（${stage}）`;
-    b.actionText = `正在與${nameA}互動（${stage}）`;
+    a.actionText = `正在與${nameB}互動（${stageA}）`;
+    b.actionText = `正在與${nameA}互動（${stageB}）`;
 
     if (isManualMatch) {
       addLog(`💘 你將<strong>${nameA}</strong>拖到了<strong>${nameB}</strong>身邊，兩人互動後關係度提升至 ${score}（<strong>${stage}</strong>）！`);
@@ -7041,6 +7272,8 @@
   initPalette();
   initBuildingPalette();
   loadAndSimulateOffline();
+  applyDailyCoinTopUp();
+  syncPerfPills();
   initGiftGrid();
   refreshWorldUI();
   updateCoinBadges();
@@ -7053,7 +7286,7 @@
   function gameLoop(now) {
     const dt = Math.min(0.1, (now - lastTime) / 1000);
     lastTime = now;
-    if (now - lastAutosaveAt > 20000) { lastAutosaveAt = now; saveIslandState(); }
+    if (now - lastAutosaveAt > 20000) { lastAutosaveAt = now; applyDailyCoinTopUp(); saveIslandState(); }
 
     updateSimulation(dt);
     drawPixelIsland(now / 1000);
