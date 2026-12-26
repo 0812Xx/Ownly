@@ -1238,7 +1238,7 @@
     pageBtn.addEventListener('click', () => { page = (page + 1) % 3; area.dataset.page = String(page); syncPageBtn(); });
     area.appendChild(pageBtn);
     // 電腦版：顏色放底部中間；圖層變成最頂純色圖標掣，撳開圖層頁
-    if (window.matchMedia('(min-width: 761px)').matches) {
+    if (window.matchMedia('(min-width: 821px)').matches) {
       const palette = document.getElementById('paletteContainer');
       palette.classList.add('palette-bottom');
       canvasViewport.appendChild(palette);
@@ -1368,7 +1368,7 @@
     const rect = canvasViewport.getBoundingClientRect();
     // 手機版：頂部橫排工具（約58px）同底部工具橫條（約124px）唔可以遮畫布，
     // 預留嗰啲空間，畫布喺剩餘範圍正中；桌面版維持原本置中。
-    const mobile = window.matchMedia('(max-width: 760px)').matches;
+    const mobile = window.matchMedia('(max-width: 820px)').matches;
     const reserveTop = mobile ? 66 : 0;
     const reserveBottom = mobile ? 132 : 0;
     drawCanvas.style.marginTop = reserveTop + 'px';
@@ -1822,7 +1822,7 @@
   function equalizeCreatorRails() {
     // 轉方向／視窗大小改變時，畫布要跟住新尺寸重新置中（手機同桌面都係）
     if (creatorModal.classList.contains('open')) { fitDrawCanvasToViewport(); renderDrawCanvas(); }
-    if (!window.matchMedia('(min-width: 761px)').matches) return;
+    if (!window.matchMedia('(min-width: 821px)').matches) return;
     const rail = document.getElementById('layerToolRail');
     const area = document.getElementById('drawingToolsArea');
     if (!rail || !area) return;
