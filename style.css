@@ -2918,3 +2918,9 @@
     .layer-panel-head strong { white-space: nowrap; flex: 0 0 auto; }
     .layer-panel-head .pixel-btn { width: 32px; height: 32px; }
   }
+  @media (min-width: 821px) {
+    /* 圖層面板唔可以超出畫框：封頂闊度、內容唔橫向溢出 */
+    .layer-popup { max-width: calc(100% - 76px); overflow-x: hidden; box-sizing: border-box; }
+    .layer-panel-head > span { flex: 0 0 auto; }
+    .size-popup { max-width: calc(100% - 76px); box-sizing: border-box; }
+  }
