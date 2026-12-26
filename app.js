@@ -3,11 +3,11 @@
    源碼喺 src/ 入面按模組拆開（清單見 src/modules.txt）。
    改完模組要跑：python3 tools/build.py
    模組：00-boot-sound.js, 01-core-state.js, 02-utils-relationships.js, 03-personality.js, 04-pixel-editor.js, 05-height.js, 06-creator.js, 07-guide-roster.js, 07b-parallel-worlds.js, 08-shop.js, 08b-buildings.js, 08c-saves-start.js, 09-scene-render.js, 10-resident-behaviour.js, 11-main-loop.js
-   源碼 sha256（前16位）：08f54719b2a58916
+   源碼 sha256（前16位）：6d989e7943b31e4b
    ============================================================ */
 (() => {
   const STORAGE_KEY = 'pixel_island_life_save_v1';
-  // 音效（Crisp Cozy，assets/sound 本地檔案）
+  // 音效（assets/sound 本地檔案）
   let soundMuted = localStorage.getItem('ownly_sound_muted') === '1';
   let bgmVolume = Number(localStorage.getItem('ownly_bgm_volume') ?? 60);
   let sfxVolume = Number(localStorage.getItem('ownly_sfx_volume') ?? 70);
