@@ -216,13 +216,13 @@
   }
   document.getElementById('btnExportResident').addEventListener('click', () => {
     const r = residents.find(v => v.id === displayResidentId()); if (!r) return;
-    exportOwnlyAsset('resident', r.name, { grid: r.grid, gridW: r.gridW, gridH: r.gridH, settings: { pronoun: r.pronoun, attractions: r.attractions || [], favoriteFoods: residentFavoriteFoods(r), dislikedFoods: residentDislikedFoods(r), moveStyle: r.moveStyle || 'normal', heightCm: r.heightCm || 160, traits: r.traits || (r.personality && r.personality.traits) || null } });
+    exportOwnlyAsset('resident', r.name, { grid: r.grid, gridW: r.gridW, gridH: r.gridH, settings: { pronoun: r.pronoun, attractions: r.attractions || [], favoriteFoods: residentFavoriteFoods(r), dislikedFoods: residentDislikedFoods(r), moveStyle: r.moveStyle || 'normal', heightCm: r.heightCm || 160, birth: normalizeBirth(r.birth), traits: r.traits || (r.personality && r.personality.traits) || null } });
   });
   document.getElementById('btnExportCreatorResident').addEventListener('click', () => {
     const finalGrid = compositePixelGrid();
     if (!hasAnyPixel(finalGrid)) { gameAlert('請先在畫布上畫出角色的外觀！'); switchCreatorStep(1); return; }
     const name = document.getElementById('residentNameInput').value.trim() || '未命名居民';
-    exportOwnlyAsset('resident', name, { grid: finalGrid, gridW, gridH, settings: { pronoun: selectedPronoun, attractions: Array.from(selectedAttractions), favoriteFoods: [...selectedFavoriteFoods], dislikedFoods: [...selectedDislikedFoods], moveStyle: selectedMoveStyle, heightCm: Number(heightSlider.value), traits: calculatePersonality().traits } });
+    exportOwnlyAsset('resident', name, { grid: finalGrid, gridW, gridH, settings: { pronoun: selectedPronoun, attractions: Array.from(selectedAttractions), favoriteFoods: [...selectedFavoriteFoods], dislikedFoods: [...selectedDislikedFoods], moveStyle: selectedMoveStyle, heightCm: Number(heightSlider.value), birth: readBirthInputs().birth || null, traits: calculatePersonality().traits } });
   });
   const exportBuildingDrawing = assetType => () => {
     if (!hasAnyPixel(buildingGrid)) { gameAlert('請先畫出建築外觀。'); return; }
@@ -505,6 +505,15 @@
     buildingRedoStack = [];
   }
 
+  // 自動描邊（與居民繪畫共用 outlineGrid），顏色用目前選取色
+  document.getElementById('btnBuildingAutoOutline').addEventListener('click', () => {
+    const { grid: outlined, added } = outlineGrid(buildingGrid, buildingColor);
+    if (!added) { showHint('沒有可描邊的位置：請先繪製內容，並在輪廓外留一格空間'); return; }
+    pushBuildingUndo();
+    buildingGrid = outlined;
+    renderBuildingEditor();
+  });
+
   function buildingCellFromEvent(e) {
     const rect = buildingDrawCanvas.getBoundingClientRect();
     const x = Math.floor((e.clientX - rect.left) / rect.width * buildingGridSize);
@@ -513,18 +522,6 @@
     return { x, y };
   }
 
-  function floodFillBuilding(startX, startY, replacement) {
-    const target = buildingGrid[startY][startX];
-    if (target === replacement) return;
-    const stack = [[startX, startY]];
-    while (stack.length) {
-      const [x, y] = stack.pop();
-      if (x < 0 || y < 0 || x >= buildingGridSize || y >= buildingGridSize) continue;
-      if (buildingGrid[y][x] !== target) continue;
-      buildingGrid[y][x] = replacement;
-      stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
-    }
-  }
 
   function paintBuildingCell(cell) {
     if (!cell) return;
@@ -537,7 +534,7 @@
       return;
     }
     if (buildingTool === 'fill') {
-      floodFillBuilding(cell.x, cell.y, buildingColor);
+      floodFillGrid(buildingGrid, cell.x, cell.y, buildingColor);
     } else {
       buildingGrid[cell.y][cell.x] = buildingTool === 'eraser' ? null : buildingColor;
     }
