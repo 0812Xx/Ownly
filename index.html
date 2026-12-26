@@ -225,6 +225,14 @@
         • 若選擇<strong>「是，先創造我自己」</strong>，你將成為小島的第一位居民，之後所有旁白與互動日誌都會以第二人稱<strong>「你」</strong>來記錄你的生活。<br>
         • 若選擇<strong>「否，先創造其他居民」</strong>，你可以先設計其他原創角色，日後隨時都能再將自己加入小島。
       </div>
+      <div class="guide-desc" style="margin-top:12px;">
+        <strong>效能配置</strong>（之後可在存檔管理更改）：居民越多越吃效能，低配置裝置建議選低配置。
+        <div class="radio-group" id="perfModeGroup" style="margin-top:8px;">
+          <div class="radio-pill" data-perf="low">低配置 · 最多 24 位居民</div>
+          <div class="radio-pill" data-perf="high">高配置 · 最多 60 位居民</div>
+        </div>
+        <div id="perfRecommendText" style="font-size:12px; margin-top:6px;"></div>
+      </div>
       <div class="guide-actions">
         <button class="pixel-btn primary" id="btnGuideCreateSelf" style="padding:12px; font-size:15px;">✨ 是，先創造我自己</button>
         <button class="pixel-btn" id="btnGuideCreateOther" style="padding:11px; font-size:14px;">🎨 否，先創造其他居民</button>
@@ -342,6 +350,14 @@
         <label class="pixel-btn info" style="flex:1;text-align:center;">⬆️ 匯入存檔<input type="file" id="saveImportInput" accept=".ownly-save,application/json" hidden></label>
       </div>
       <label class="save-ask-row"><input type="checkbox" id="saveAskOnStart"> 之後開啟遊戲時，先詢問要進入哪個存檔</label>
+      <div style="margin-top:12px;">
+        <strong style="font-size:14px;">效能配置</strong>
+        <div class="radio-group" id="perfModeGroupSave" style="margin-top:8px;">
+          <div class="radio-pill" data-perf="low">低配置 · 最多 24 位居民</div>
+          <div class="radio-pill" data-perf="high">高配置 · 最多 60 位居民</div>
+        </div>
+        <div id="perfCurrentText" style="font-size:12px; margin-top:6px; color:#6e5d5f;"></div>
+      </div>
     </div>
   </div>
 
@@ -424,6 +440,7 @@
               <button class="pixel-btn small tool-btn" data-tool="eraser">⌫</button>
               <button class="pixel-btn small tool-btn" data-tool="fill">◧</button>
               <button class="pixel-btn small tool-btn" data-tool="picker">◎</button>
+              <button class="pixel-btn small" id="btnAutoOutline" title="自動描邊（使用目前選取的顏色）" aria-label="自動描邊">描</button>
               <button class="pixel-btn small" id="btnToggleMirror">◐</button>
               <button class="pixel-btn small" id="btnUndo">↩</button>
               <button class="pixel-btn small" id="btnRedo">↪</button>
@@ -476,6 +493,17 @@
                 <div class="radio-pill attr-pill" data-attr="men">喜歡男性</div>
                 <div class="radio-pill attr-pill active" data-attr="women">喜歡女性</div>
                 <div class="radio-pill attr-pill" data-attr="nonbinary">喜歡非二元者</div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>生日與年齡（可不填；不填年份時請填年齡，星座會自動計算）</label>
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                <input type="number" id="birthYearInput" class="text-input" min="1900" max="2100" placeholder="年" style="width:84px;" />
+                <input type="number" id="birthMonthInput" class="text-input" min="1" max="12" placeholder="月" style="width:64px;" />
+                <input type="number" id="birthDayInput" class="text-input" min="1" max="31" placeholder="日" style="width:64px;" />
+                <input type="number" id="ageInput" class="text-input" min="0" max="150" placeholder="年齡" style="width:76px;" />
+                <span id="birthPreview" style="font-size:12px; font-weight:700; color:#9a5b13;"></span>
               </div>
             </div>
 
@@ -724,6 +752,7 @@
             <button class="pixel-btn small building-tool-btn" data-tool="eraser">⌫</button>
             <button class="pixel-btn small building-tool-btn" data-tool="fill">◧</button>
             <button class="pixel-btn small building-tool-btn" data-tool="picker">◎</button>
+            <button class="pixel-btn small" id="btnBuildingAutoOutline" title="自動描邊（使用目前選取的顏色）" aria-label="自動描邊">描</button>
           </div>
           <label>顏色</label>
           <div class="palette-grid" id="buildingPalette">
@@ -744,6 +773,6 @@
     </div>
   </div>
 
-<script src="app.js?v=202612270625"></script>
+<script src="app.js?v=202612270730"></script>
 </body>
 </html>
