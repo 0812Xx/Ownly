@@ -63,14 +63,7 @@
     });
   }
   function updateSimulation(dt) {
-    const day = Math.floor(Date.now() / 86400000);
-    if (lastCoinDay && day > lastCoinDay) {
-      const allowance = 100 * (day - lastCoinDay);
-      lastCoinDay = day;
-      coins += allowance;
-      updateCoinBadges();
-      addLog(`🪙 新一日開始，收到小島津貼 ${allowance} 島幣。`);
-    }
+    applyDailyCoinTopUp(); // 每日補底（取代舊津貼累積，避免疊加）
     updateClockUI();
     if (buildingEditMode || terrainMode) {
       residents.forEach(r => { if (r.companionUntil) r.companionUntil += dt * 1000; });
