@@ -37,7 +37,7 @@
 
   document.getElementById('btnOpenCreator').addEventListener('click', () => {
     if (residents.length >= residentCap()) {
-      gameAlert(`已達到${perfModeLabel(perfMode || recommendedPerfMode())}的居民上限（${residents.length} 位）。如裝置效能夠，可在存檔管理改為高配置。`);
+      gameAlert(residentCapMessage());
       return;
     }
     openCreator(false);
