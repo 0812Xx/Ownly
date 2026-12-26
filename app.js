@@ -3,7 +3,7 @@
    源碼喺 src/ 入面按模組拆開（清單見 src/modules.txt）。
    改完模組要跑：python3 tools/build.py
    模組：00-boot-sound.js, 01-core-state.js, 02-utils-relationships.js, 03-personality.js, 04-pixel-editor.js, 05-height.js, 06-creator.js, 07-guide-roster.js, 07b-parallel-worlds.js, 08-shop.js, 08b-buildings.js, 08c-saves-start.js, 09-scene-render.js, 10-resident-behaviour.js, 11-main-loop.js
-   源碼 sha256（前16位）：a3683bc713f5ce06
+   源碼 sha256（前16位）：0de45e8cccea54b7
    ============================================================ */
 (() => {
   const STORAGE_KEY = 'pixel_island_life_save_v1';
@@ -67,7 +67,6 @@
   let currentWorldId = 'all';
   let coins = 500;
   let inventory = {};
-  let lastCoinDay = 0;
   let lastCoinTopUpDate = '';
   let hasPlayerSelf = false;
   let perfMode = null; // 'high' | 'low'，null = 未揀（第一次入 game 喺歡迎版面揀）
@@ -344,7 +343,10 @@
   // 每日島幣補底（金錢系統定案）：餘額低於門檻時每日補回門檻，
   // 基本食物永遠買得起，不會卡關；只補底、不累積，避免刷錢。
   const COIN_DAILY_FLOOR = 100;
+  let lastCoinTopUpCheckAt = 0;
   function applyDailyCoinTopUp() {
+    if (Date.now() - lastCoinTopUpCheckAt < 60000 && lastCoinTopUpDate) return false;
+    lastCoinTopUpCheckAt = Date.now();
     const now = new Date();
     const today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
     if (lastCoinTopUpDate === today) return false;
@@ -941,7 +943,6 @@
       hasPlayerSelf = Boolean(data.hasPlayerSelf);
       perfMode = ['high','low'].includes(data.perfMode) ? data.perfMode : null;
       gameMinutes = typeof data.gameMinutes === 'number' ? data.gameMinutes : 8 * 60;
-      lastCoinDay = Math.floor(gameMinutes / 1440);
       coins = Number.isFinite(data.coins) ? Math.max(0, Math.floor(data.coins)) : 500;
       lastCoinTopUpDate = typeof data.lastCoinTopUpDate === 'string' ? data.lastCoinTopUpDate : '';
       GIFTS.forEach(g => {
@@ -1100,7 +1101,6 @@
         r.worldRelationships.all = { ...(r.relationships || {}) };
       });
       applyResidentWorldState(currentWorldId);
-      lastCoinDay = Math.floor(gameMinutes / 1440);
 
       updatePopulationBadge();
       updateCoinBadges();
@@ -5991,14 +5991,7 @@
     });
   }
   function updateSimulation(dt) {
-    const day = Math.floor(Date.now() / 86400000);
-    if (lastCoinDay && day > lastCoinDay) {
-      const allowance = 100 * (day - lastCoinDay);
-      lastCoinDay = day;
-      coins += allowance;
-      updateCoinBadges();
-      addLog(`🪙 新一日開始，收到小島津貼 ${allowance} 島幣。`);
-    }
+    applyDailyCoinTopUp(); // 每日補底（取代舊津貼累積，避免疊加）
     updateClockUI();
     if (buildingEditMode || terrainMode) {
       residents.forEach(r => { if (r.companionUntil) r.companionUntil += dt * 1000; });
