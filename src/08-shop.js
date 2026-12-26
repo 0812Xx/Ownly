@@ -31,7 +31,7 @@
 
   function buyGift(gift) {
     if (coins < gift.price) {
-      gameAlert(`島幣不足：${gift.name} 要 ${gift.price} 島幣，你而家有 ${coins}。居民互動可以賺島幣，每日亦有 100 津貼。`);
+      gameAlert(`島幣不足：${gift.name} 需要 ${gift.price} 島幣，你目前有 ${coins}。居民互動可以賺取島幣，餘額低於 ${COIN_DAILY_FLOOR} 時每日會自動補底。`);
       return;
     }
     coins -= gift.price;
