@@ -65,5 +65,4 @@ python3 tools/build.py
 ## 素材授權
 
 - 背景音樂：「Relaxing Happy Gaming Music」by JoelFazhari，來自 Pixabay。
-- 音效：Crisp Cozy，授權文件見 `assets/sound/CrispCozy-LICENSE.txt`。
 - 字體：Noto Sans TC 與 Press Start 2P，均採用 SIL Open Font License，授權文件見 `assets/font/`。
