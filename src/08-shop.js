@@ -50,7 +50,7 @@
     }
     placingGiftId = gift.id;
     giftModal.classList.remove('open');
-    document.getElementById('placementText').textContent = `點擊「${currentWorldName()}」任何位置放置${gift.name}（背包有 ${inventory[gift.id]} 件）`;
+    document.getElementById('placementText').textContent = `點擊居民直接投餵，點擊地面則放置${gift.name}（背包有 ${inventory[gift.id]} 件）`;
     document.getElementById('placementBanner').classList.add('visible');
     dragGhost.textContent = `📍 放置：${gift.name}`;
     dragGhost.style.display = 'block';
@@ -82,7 +82,7 @@
         <div class="gift-owned">背包：${owned} 件</div>
         <div class="gift-actions">
           <button class="pixel-btn small primary buy-btn" data-shop-buy="${g.id}" ${coins < g.price ? 'disabled' : ''}>購買</button>
-          <button class="pixel-btn small success" data-shop-place="${g.id}" ${owned <= 0 ? 'disabled' : ''}>投放到島上</button>
+          <button class="pixel-btn small success" data-shop-place="${g.id}" ${owned <= 0 ? 'disabled' : ''}>投放／投餵</button>
         </div>
       </div>
     `;
@@ -157,6 +157,15 @@
       return false;
     }
     inventory[gift.id] -= 1;
+    // 單一投放操作：點中居民附近直接投餵，否則放到地面
+    const target = visibleResidents()
+      .filter(r => !r.insideBuildingUid)
+      .sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
+    if (target && Math.hypot(target.x - wx, target.y - (wy + 14)) < 30) {
+      applyItemToResident(target, gift, '🎁 你將「' + gift.name + '」直接送給');
+      renderShop();
+      return true;
+    }
     const clamped = clampToIsland(wx, wy, 0.9);
     const clampedX = clamped.x;
     const clampedY = clamped.y;
