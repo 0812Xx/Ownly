@@ -2812,3 +2812,72 @@
   #followCard .follow-actions:last-of-type { bottom:8px; margin-top:8px !important; }
   #followCard .follow-actions:nth-of-type(2) { margin-bottom:8px !important; }
   #followCard .follow-actions, #followCard .follow-actions:last-of-type { position:static !important; }
+
+  /* ===== 手機版創造器（≤760px）：工具放底部橫條，圖層工具放頂部橫排 =====
+     根源：舊手機版將桌面尺寸工具欄／色票硬塞入 64px 窄欄，色票溢出遮住
+     隔籬工具欄；直排 rail 高過非全螢幕畫框被裁；全螢幕畫框未填滿高度。
+     呢層用更高權重覆蓋舊規則，桌面版（≥761px）完全不受影響。 */
+  @media (max-width: 760px) {
+    #creatorModal { padding: 8px; }
+    #creatorModal .modal-window { width: 100%; max-height: calc(100dvh - 16px); padding: 12px; }
+    #creatorModal .modal-title { flex-wrap: wrap; gap: 8px; }
+    #creatorModal .step-tab { font-size: 12px; padding: 8px 4px; }
+    #creatorModal .size-controls { gap: 6px; padding: 8px; }
+    #creatorModal .size-controls input[type="number"] { width: 52px; }
+    #creatorModal #canvasViewport { height: clamp(340px, 54dvh, 460px); }
+
+    /* 全螢幕：畫框真正填滿頂欄以下全部高度，畫布喺剩餘空間置中 */
+    #creatorModal.expanded-canvas-mode { padding: 0 !important; }
+    #creatorModal.expanded-canvas-mode .modal-window {
+      width: 100dvw !important; height: 100dvh !important;
+      max-width: none !important; max-height: none !important; margin: 0 !important;
+      padding: calc(8px + env(safe-area-inset-top, 0px)) 8px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+      border-radius: 0 !important; display: flex; flex-direction: column; overflow: hidden !important;
+    }
+    #creatorModal.expanded-canvas-mode #expandedTopBar { flex: 0 0 auto; gap: 8px; padding: 2px 2px 8px; }
+    #expandedTopBar > span { font-size: 13px; white-space: nowrap; }
+    #btnCollapseCanvas { margin: 0 !important; white-space: nowrap; padding: 8px 10px; }
+    #creatorModal.expanded-canvas-mode #step1Section { flex: 1 1 auto; min-height: 0; height: auto; }
+    #creatorModal.expanded-canvas-mode .editor-layout { flex: 1 1 auto; min-height: 0; height: auto; display: flex; flex-direction: column; }
+    #creatorModal.expanded-canvas-mode #canvasViewport { flex: 1 1 auto; min-height: 0; height: auto; width: 100%; border-radius: 18px !important; }
+
+    /* 圖層工具：頂部橫排，唔再直排俾畫框裁走；◧ 切換時成排同放大掣互換邊 */
+    #creatorModal #canvasViewport #layerToolRail {
+      top: 8px; left: 8px; right: 62px; transform: none;
+      flex-direction: row; justify-content: space-between; padding: 6px; gap: 5px;
+      max-height: none; overflow: visible;
+    }
+    #creatorModal #canvasViewport #layerToolRail.left { left: 62px; right: 8px; }
+    #creatorModal #layerToolRail .rail-btn { flex: 1 1 0; width: auto; min-width: 0; height: 38px; }
+    #btnExpandCanvas { top: 8px; right: 8px; width: 46px; height: 50px; }
+    #creatorModal #canvasViewport:has(> #layerToolRail.left) #btnExpandCanvas { right: auto; left: 8px; }
+
+    /* 工具／顏色／圖層：底部橫條，三頁用 ⇥ 切換，唔再遮畫布右邊 */
+    #creatorModal #canvasViewport #drawingToolsArea {
+      left: 8px; right: 8px; top: auto; bottom: 8px; transform: none;
+      width: auto; height: 116px; max-height: calc(100% - 74px);
+      padding: 8px; display: flex; flex-direction: row; align-items: stretch; gap: 8px; overflow: hidden;
+    }
+    #creatorModal #canvasViewport #drawingToolsArea.left { left: 8px; right: 8px; }
+    #drawingToolsArea .tool-row {
+      flex: 1 1 auto; min-width: 0; display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: 1fr 1fr; gap: 6px;
+    }
+    #drawingToolsArea .tool-row .pixel-btn { width: 100%; height: 100%; min-height: 0; padding: 0; font-size: 20px; }
+    #drawingToolsArea #btnToolPage {
+      display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: auto; align-self: stretch; font-size: 20px;
+    }
+    #drawingToolsArea .palette-grid {
+      flex: 1 1 auto; min-width: 0; display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr));
+      gap: 6px; align-content: stretch;
+    }
+    #creatorModal .color-swatch, #creatorModal .custom-color-swatch { width: 100%; height: 100%; min-height: 0; }
+    #drawingToolsArea[data-page="2"] { height: auto; }
+    #drawingToolsArea .layer-panel {
+      flex: 1 1 auto; min-width: 0; padding: 2px; border: 0; background: transparent; overflow: auto;
+    }
+    #drawingToolsArea .layer-panel-head .pixel-btn { min-width: 38px; width: 38px; height: 38px; padding: 0; }
+    #drawingToolsArea #layerList { max-height: 150px; }
+    #drawingToolsArea .layer-row { padding: 10px; }
+  }
