@@ -54,15 +54,16 @@ python3 tools/build.py
 
 模組清單與修改規則見 [`src/README.md`](src/README.md)。
 
-## 製作
+## 製作與鳴謝
 
 - 遊戲製作：X
 - 共同開發：Zec（Muse）
 - 製作方式：Vibe Coding
 
-目前仍在開發中，功能會持續更新。
-
-## 素材授權
+特別鳴謝以下素材的創作者，讓小島有音樂、音效與字體：
 
 - 背景音樂：「Relaxing Happy Gaming Music」by JoelFazhari，來自 Pixabay。
+- 音效：Crisp Cozy。
 - 字體：Noto Sans TC 與 Press Start 2P，均採用 SIL Open Font License，授權文件見 `assets/font/`。
+
+目前仍在開發中，功能會持續更新。
