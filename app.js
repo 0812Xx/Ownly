@@ -1232,7 +1232,10 @@
     pageBtn.textContent = '⇥';
     let page = 0;
     area.dataset.page = '0';
-    pageBtn.addEventListener('click', () => { page = (page + 1) % 3; area.dataset.page = String(page); });
+    const pageNames = ['工具', '顏色', '圖層'];
+    const syncPageBtn = () => pageBtn.setAttribute('aria-label', `目前係${pageNames[page]}頁，撳掣切換去${pageNames[(page + 1) % 3]}頁`);
+    syncPageBtn();
+    pageBtn.addEventListener('click', () => { page = (page + 1) % 3; area.dataset.page = String(page); syncPageBtn(); });
     area.appendChild(pageBtn);
     // 電腦版：顏色放底部中間；圖層變成最頂純色圖標掣，撳開圖層頁
     if (window.matchMedia('(min-width: 761px)').matches) {
@@ -1363,8 +1366,15 @@
 
   function fitDrawCanvasToViewport() {
     const rect = canvasViewport.getBoundingClientRect();
-    const availW = Math.max(180, rect.width - 36);
-    const availH = Math.max(180, rect.height - 36);
+    // 手機版：頂部橫排工具（約58px）同底部工具橫條（約124px）唔可以遮畫布，
+    // 預留嗰啲空間，畫布喺剩餘範圍正中；桌面版維持原本置中。
+    const mobile = window.matchMedia('(max-width: 760px)').matches;
+    const reserveTop = mobile ? 66 : 0;
+    const reserveBottom = mobile ? 132 : 0;
+    drawCanvas.style.marginTop = reserveTop + 'px';
+    drawCanvas.style.marginBottom = reserveBottom + 'px';
+    const availW = Math.max(160, rect.width - 24);
+    const availH = Math.max(160, rect.height - reserveTop - reserveBottom - 8);
     const cellSize = Math.max(6, Math.floor(Math.min(availW / gridW, availH / gridH)));
     drawCanvas.width = gridW * cellSize;
     drawCanvas.height = gridH * cellSize;
@@ -1810,6 +1820,8 @@
   }
 
   function equalizeCreatorRails() {
+    // 轉方向／視窗大小改變時，畫布要跟住新尺寸重新置中（手機同桌面都係）
+    if (creatorModal.classList.contains('open')) { fitDrawCanvasToViewport(); renderDrawCanvas(); }
     if (!window.matchMedia('(min-width: 761px)').matches) return;
     const rail = document.getElementById('layerToolRail');
     const area = document.getElementById('drawingToolsArea');
