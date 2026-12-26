@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>像素小島生活 Pixel Island Life</title>
+<link rel="stylesheet" href="style.css?v=202612270314" />
+  <style>
+    html,body{background:linear-gradient(180deg,#8fd8f7,#c9f0fb 55%,#fff3c4);}
+    body.start-open #topHud,body.start-open #bottomDock,body.start-open #sideIconBar,
+    body.start-open #logTicker,body.start-open #followCard,body.start-open #placementBanner{display:none!important;}
+  </style>
+</head>
+<body class="menu-hidden start-open">
+
+  <canvas id="islandCanvas"></canvas>
+
+  <!-- 拖曳道具投放浮動標示 -->
+  <div id="dragItemGhost"></div>
+
+  <!-- 頂部狀態列 -->
+  <div id="topHud">
+    <button id="btnOpenTimeMode" class="status-pill" title="選擇時間模式"><span id="clockText">上午 08:00</span><span id="timeModeBadge">裝置</span></button>
+    <button type="button" id="popBadge" class="status-pill" title="開啟小島居民名單">居民：0 人</button>
+    <span id="coinBadge" class="status-pill" title="島幣">🪙 500</span>
+  </div>
+  <div id="uiHiddenHint">介面已隱藏<br><strong>雙擊或雙點畫面即可恢復</strong></div>
+
+  <!-- 日誌預設隱藏；有新事件時在原本位置短暫彈出 -->
+  <div id="logTicker" class="pixel-box" title="點擊開啟詳細日誌"></div>
+
+  <div id="logDiaryModal" class="modal-backdrop">
+    <div id="logDiaryWindow" class="modal-window pixel-box log-diary book">
+      <div class="book-cover-edge"></div>
+      <div class="book-spine"></div>
+      <div class="book-bookmark"></div>
+      <div class="log-diary-main">
+      <div class="log-diary-topbar">
+        <div>
+          <h2>📖 小島日誌</h2>
+          <div id="logDiarySubtitle">記錄居民加入、首次建成建築，以及重要關係里程碑</div>
+        </div>
+        <div class="log-style-toggle">
+          <select id="logFilterSelect" aria-label="日誌分類">
+          <option value="all">重要關係記錄</option>
+          <option value="social">💞 居民／關係</option>
+          <option value="personality">🧠 居民性格派別</option>
+        </select>
+          <button class="pixel-btn small" id="btnCloseLogDiary">✕</button>
+        </div>
+      </div>
+      <div class="log-diary-toolbar">
+        <input id="logSearchInput" type="search" placeholder="🔎 搜尋居民、事件、建築…" />
+      </div>
+      <div id="logDiaryEntries"></div>
+      <div class="book-page-controls">
+        <button class="pixel-btn small" id="btnLogPrevPage">← 上一頁</button>
+        <span id="logPageInfo">第 1 頁</span>
+        <button class="pixel-btn small" id="btnLogNextPage">下一頁 →</button>
+      </div>
+      <div class="book-page-numbers"><span id="bookPageLeft">— 1 —</span><span id="bookPageRight">— 2 —</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="timeModeModal" class="modal-backdrop">
+    <div class="modal-window pixel-box time-mode-box">
+      <div class="modal-title-row">
+        <h2>🕰️ 小島時間模式</h2>
+        <button class="pixel-btn small" id="btnCloseTimeMode">✕</button>
+      </div>
+      <p class="shop-hint">影子的方向與長度會隨太陽位置改變：早上向西、正午最短、黃昏向東；夜晚則變成柔和的月光影。</p>
+      <div class="time-mode-grid">
+        <button class="time-mode-choice" data-time-mode="device"><span>📱</span><strong>依照裝置時間</strong><small>使用裝置目前的真實時間</small></button>
+        <button class="time-mode-choice" data-time-mode="reversed"><span>🌗</span><strong>晝夜顛倒</strong><small>裝置時間加 12 小時</small></button>
+        <button class="time-mode-choice" data-time-mode="fixed"><span>📌</span><strong>固定時間</strong><small>自己選擇停在幾點</small></button>
+      </div>
+      <div id="fixedTimeControls">
+        <label for="fixedTimeInput">固定在</label>
+        <input type="time" id="fixedTimeInput" value="10:30" />
+        <input type="range" id="fixedTimeSlider" min="0" max="1439" step="5" value="630" />
+        <strong id="fixedTimeDisplay">10:30</strong>
+      </div>
+    </div>
+  </div>
+
+  <div id="relationshipTheatre" aria-live="polite">
+    <div class="theatre-card">
+      <div class="theatre-kicker">✨ 關係小劇場</div>
+      <h2 id="theatreTitle"></h2>
+      <div class="theatre-stage">
+        <canvas id="theatreCanvasA" width="96" height="96"></canvas>
+        <div class="theatre-hearts">💗<span>✨</span>💗</div>
+        <canvas id="theatreCanvasB" width="96" height="96"></canvas>
+      </div>
+      <p id="theatreStory"></p>
+      <button class="pixel-btn primary" id="btnCloseTheatre">繼續看小島生活</button>
+    </div>
+  </div>
+
+  <div id="worldPickerModal" class="modal-backdrop">
+    <div class="modal-window pixel-box world-picker-box">
+      <div class="modal-title-row">
+        <h2>🌍 選擇小島世界</h2>
+        <button class="pixel-btn small" id="btnCloseWorldPicker">✕</button>
+      </div>
+      <p class="shop-hint">全民島包含所有居民；平行島只包含已分組的居民，位置與關係會分開發展。</p>
+      <div id="worldPickerList"></div>
+    </div>
+  </div>
+
+  <!-- 跟隨居民卡片 -->
+  <div id="followCard" class="pixel-box">
+    <div class="follow-header">
+      <canvas id="followPreviewCanvas" class="follow-preview" width="32" height="32"></canvas>
+      <div style="flex:1; min-width:0;">
+        <div id="followName" style="font-weight:900; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">居民名稱</div>
+        <div id="followMeta" style="font-size:11px; color:#6e5d5f;">代名詞 · 身高 · 性格</div>
+      </div>
+      <button class="pixel-btn small" id="btnStopFollow" title="取消選取／跟隨">✕</button>
+    </div>
+    <div style="font-size:11px; color:#ff5d8f; font-weight:700; margin-bottom:4px;" id="followAttrText">性取向：無取向</div>
+    <div id="followExtraText">🍽️ 喜歡的食物：薯片</div>
+    <div style="font-size:12px; margin-bottom:6px;">
+      <strong>目前狀態：</strong><span id="followActionText">正在散步</span>
+    </div>
+    <div class="stat-row"><span>心情指數</span><span id="followMoodVal">80%</span></div>
+    <div class="bar-bg"><div id="followMoodBar" class="bar-fill" style="width:80%; background:#ff8c42;"></div></div>
+    <div class="stat-row"><span>飽足程度</span><span id="followHungerVal">75%</span></div>
+    <div class="bar-bg"><div id="followHungerBar" class="bar-fill" style="width:75%; background:#4caf50;"></div></div>
+    <div class="rel-list" id="followRelationships"></div>
+    <div class="follow-actions">
+      <button class="pixel-btn small pink" id="btnPetResident">🖐️ 摸頭模式</button>
+      <button class="pixel-btn small info" id="btnFollowResident">🎥 跟隨</button>
+    </div>
+    <div class="follow-actions">
+      <button class="pixel-btn small" id="btnExportResident">⬇️ 匯出人物 .ownly</button>
+    </div>
+    <div class="follow-actions">
+      <button class="pixel-btn small primary" id="btnEditFollowed">✏️ 編輯居民</button>
+      <button class="pixel-btn small success" id="btnFeedFollowed">🛒 購買食物餵食</button>
+    </div>
+  </div>
+
+  <div id="buildingEditPanel" class="pixel-box">
+    <div id="buildingEditInfo">建築編輯模式：點擊建築選取，可多選並依照先後次序連接道路。</div>
+    <div class="building-edit-actions">
+      <button class="pixel-btn small" id="btnBuildingBoxSelect">▭ 框選建築</button>
+      <button class="pixel-btn small info" id="btnEditMoveBuilding">↔️ 批量搬遷</button>
+      <button class="pixel-btn small" id="btnEditDemolishBuilding">✕ 拆除</button>
+      <button class="pixel-btn small success" id="btnRoadChain">🛤️ 順序連路</button>
+      <button class="pixel-btn small primary" id="btnRoadParentChild">🌳 母子連路</button>
+      <button class="pixel-btn small" id="btnClearBuildingRoads">清除相關道路</button>
+      <button class="pixel-btn small" id="btnClearBuildingSelection">清除選取</button>
+      <button class="pixel-btn small pink" id="btnExitBuildingEdit">✓ 完成編輯</button>
+    </div>
+  </div>
+
+  <div id="placementBanner" class="pixel-box">
+    <span id="placementText">點擊小島放置物品</span>
+    <button class="pixel-btn small" id="btnCancelPlacement">取消</button>
+  </div>
+
+  <div id="terrainPanel" class="pixel-box">
+    <div id="terrainInfo">⛏️ 地形模式：沿海岸拖動，圈出想新增的地塊。</div>
+    <div class="terrain-actions">
+      <button class="pixel-btn small success" id="btnTerrainAdd">🌱 填海造地</button>
+      <button class="pixel-btn small primary" id="btnTerrainRemove">⛏️ 挖走土地</button>
+      <button class="pixel-btn small" id="btnTerrainBridge">🌉 橋樑</button>
+      <button class="pixel-btn small" id="btnTerrainSelect">▭ 批量選土地</button>
+      <button class="pixel-btn small terrain-mode-btn" id="btnTerrainModeA">融合島嶼</button>
+      <button class="pixel-btn small terrain-mode-btn" id="btnTerrainModeB">疊高一層</button>
+      <button class="pixel-btn small terrain-size-btn" data-terrain-size="24">筆刷 S</button>
+      <button class="pixel-btn small terrain-size-btn active" data-terrain-size="40">筆刷 M</button>
+      <button class="pixel-btn small terrain-size-btn" data-terrain-size="62">筆刷 L</button>
+      <button class="pixel-btn small" id="btnTerrainUndo">↩一筆</button>
+      <button class="pixel-btn small" id="btnTerrainClear">清除自訂地形</button>
+      <button class="pixel-btn small pink" id="btnExitTerrain">✓ 完成</button>
+    </div>
+  </div>
+
+  <!-- 底部操作按鈕列 -->
+  <div id="bottomDock" class="pixel-box">
+    <button class="pixel-btn primary" id="btnOpenCreator">🎨 繪製新居民</button>
+    <button class="pixel-btn success" id="btnOpenGifts">🛒 商店／背包</button>
+    <button class="pixel-btn pink" id="btnOpenGroups">🌀 平行島分組</button>
+    <button class="pixel-btn" id="btnOpenBuildings">🏗️ 建築</button>
+    <button class="pixel-btn success" id="btnOpenIslandExpand">⛏️ 地形／擴島</button>
+    <button class="pixel-btn info" id="btnDockImport">⬆️ 匯入素材</button>
+    <div class="dock-utility-row">
+      <button class="pixel-btn small" id="btnOpenWorldPicker" title="切換小島世界">🌍 <span id="currentWorldLabel">全民島</span> ▾</button>
+      <button class="pixel-btn small" id="btnToggleLog" title="開啟小島日誌">📖 日誌</button>
+      <button class="pixel-btn small" id="btnOpenHelp" title="玩法指引">❓ 玩法</button>
+      <button class="pixel-btn small" id="btnOpenSave" title="匯出／匯入完整存檔">💾 存檔管理</button>
+      <button class="pixel-btn small dock-close" id="btnHideMenu" title="隱藏選單">✕</button>
+    </div>
+  </div>
+
+  <div id="islandExpandModal" class="modal-backdrop">
+    <div class="modal-window pixel-box island-expand-box">
+      <div class="modal-title-row">
+        <h2>⛏️ 地形編輯／擴島</h2>
+        <button class="pixel-btn small" id="btnCloseIslandExpand">✕</button>
+      </div>
+      <p class="shop-hint">不再將整個島嶼均勻放大。你可以沿海岸圈地：在海邊拖動筆刷，逐塊填出新土地；也可以挖走不想要的海岸，慢慢塑造自己的島嶼形狀。</p>
+      <div class="terrain-choice-grid">
+        <button class="terrain-choice add" id="btnStartTerrainAdd">
+          <span>🌱</span><strong>填海造地</strong><small>沿海岸拖動，加出新地塊</small>
+        </button>
+        <button class="terrain-choice remove" id="btnStartTerrainRemove">
+          <span>⛏️</span><strong>挖走土地</strong><small>沿海岸拖動，修走多餘土地</small>
+        </button>
+      </div>
+      <p class="shop-hint">新地塊必須連接現有陸地，不會變成孤島；挖地時會保護建築、居民與物品，不會令它們掉進海中。</p>
+    </div>
+  </div>
+
+  <!-- 1. 開場引導視窗 -->
+  <div id="guideModal" class="modal-backdrop">
+    <div class="modal-window pixel-box guide-box">
+      <h2 style="margin:0; font-size:22px; font-weight:900;">🏝️ 歡迎來到無人像素小島</h2>
+      <div class="guide-desc">
+        這座小島目前空無一人，正等待第一位居民的到來。<br><br>
+        請問你現在要將<strong>「你自己」</strong>投放到小島上嗎？<br>
+        • 若選擇<strong>「是，先創造我自己」</strong>，你將成為小島的第一位居民，之後所有旁白與互動日誌都會以第二人稱<strong>「你」</strong>來記錄你的生活。<br>
+        • 若選擇<strong>「否，先創造其他居民」</strong>，你可以先設計其他原創角色，日後隨時都能再將自己加入小島。
+      </div>
+      <div class="guide-actions">
+        <button class="pixel-btn primary" id="btnGuideCreateSelf" style="padding:12px; font-size:15px;">✨ 是，先創造我自己</button>
+        <button class="pixel-btn" id="btnGuideCreateOther" style="padding:11px; font-size:14px;">🎨 否，先創造其他居民</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="helpModal" class="modal-backdrop">
+    <div class="modal-window pixel-box" style="max-width:640px;">
+      <div class="modal-title"><span>❓ 玩法指引</span><button class="pixel-btn small" id="btnCloseHelp">✕ 關閉</button></div>
+      <div class="help-book">
+        <nav class="help-nav">
+          <button class="help-nav-btn active" data-help-page="basic">🏝️ 基本操作</button>
+          <button class="help-nav-btn" data-help-page="resident">🎨 居民</button>
+          <button class="help-nav-btn" data-help-page="build">🏗️ 建築與地形</button>
+          <button class="help-nav-btn" data-help-page="asset">⬆️ 匯入／匯出</button>
+          <button class="help-nav-btn" data-help-page="save">💾 存檔</button>
+        </nav>
+        <div class="help-pages">
+          <section class="help-page active" data-help-content="basic">
+            <div class="help-illustration">🏝️ 🖱️ 🔍</div>
+            <h3>基本操作</h3>
+            <div class="help-steps"><span>拖動畫面移動鏡頭</span><span>滾輪／雙指縮放</span><span>左上角 ☰ 開選單</span></div>
+            <ul class="help-points"><li>拖動畫面移動鏡頭，滾輪或雙指縮放。</li><li>左上角居民人數可開啟名單。</li><li>左上角時間牌可切換時間模式。</li><li>下方選單集合所有主要功能。</li></ul>
+          </section>
+          <section class="help-page" data-help-content="resident">
+            <div class="help-illustration">🎨 🖐️ 💞 🪽</div>
+            <h3>居民</h3>
+            <div class="help-steps"><span>畫外觀</span><span>設定性格</span><span>入住小島</span></div>
+            <ul class="help-points"><li>單擊居民：跟隨並顯示資料，居民仍會自由活動。</li><li>摸頭模式：居民停下，可揉頭或輕拉臉部，放手會回彈；點擊空白位置離開。</li><li>長按拖動居民到另一位身邊：他們會聊天並一起散步。</li><li>拖到普通建築上：居民會入內休息。</li><li>居民會按性格主動去找其他人，亦可能三人或以上圍圈聊天，聊久了有人或會提議換個地方繼續聊。</li></ul>
+          </section>
+          <section class="help-page" data-help-content="build">
+            <div class="help-illustration">🏗️ 🌉 ⛏️ 🏠</div>
+            <h3>建築與地形</h3>
+            <div class="help-steps"><span>選擇／繪製</span><span>點擊陸地放置</span><span>雙擊進入</span></div>
+            <ul class="help-points"><li>雙擊普通建築：進入室內。</li><li>雙擊心心相印館／照相館：開啟功能。</li><li>裝飾雙擊沒有反應。</li><li>地形模式可填草地／沙灘、建橋、批量選土地。</li><li>建造時居民與上方狀態暫時隱藏，按完成後恢復。</li></ul>
+          </section>
+          <section class="help-page" data-help-content="asset">
+            <div class="help-illustration">👤 🏠 🌿 🛋️</div>
+            <h3>匯入／匯出素材</h3>
+            <div class="help-steps"><span>人物連性格</span><span>建築／裝飾</span><span>室內模板</span></div>
+            <ul class="help-points"><li>可一次選擇多個 .ownly 檔案批量匯入。</li><li>不同類型自動分辨：建築與裝飾入藍圖、模板入模板庫。</li><li>人物逐位開啟創建流程確認，不會互相覆蓋。</li><li>只接受 Ownly 專用格式，一般圖片會被拒絕。</li></ul>
+          </section>
+          <section class="help-page" data-help-content="save">
+            <div class="help-illustration">💾 🏝️ 👥 🏗️</div>
+            <h3>完整存檔</h3>
+            <div class="help-steps"><span>選單 💾 存檔</span><span>匯出成一個檔案</span><span>匯入即還原</span></div>
+            <ul class="help-points"><li>進度會自動儲存在目前瀏覽器。</li><li>選單「💾 存檔管理」可開新世界、切換、匯出與匯入多個存檔。</li><li>完整存檔包含地形、居民、建築、佈置與模板。</li><li>匯入存檔會新增一個存檔，不會覆蓋目前進度。</li><li>開始頁面可選擇進入哪個存檔，亦可設定之後直接進入上次遊玩的存檔。</li><li>換裝置或清除網站資料前，建議先匯出備份。</li></ul>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="sideIconBar">
+    <button class="side-icon-btn" id="btnShowMenu" aria-label="開啟選單">☰</button>
+    <button class="side-icon-btn" id="btnBackHome" title="回到主頁" aria-label="回到主頁"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg></button>
+    <button class="side-icon-btn" id="btnResetCam" title="俯瞰全島" aria-label="俯瞰全島"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.4-6.5-10.2A6.5 6.5 0 0 1 12 4.3a6.5 6.5 0 0 1 6.5 6.5C18.5 15.6 12 21 12 21z"/><circle cx="12" cy="10.8" r="2.4"/></svg></button>
+    <button class="side-icon-btn" id="btnSoundToggle" aria-label="聲音設定"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4z"/><path d="M16 9c1.2 1.6 1.2 4.4 0 6M18.5 6.5c2.4 3 2.4 8 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button class="side-icon-btn" id="btnHideUi" title="隱藏 UI" aria-label="隱藏 UI"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12C5 7.5 8.4 5 12 5s7 2.5 9.5 7c-2.5 4.5-5.9 7-9.5 7s-7-2.5-9.5-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  </div>
+
+  <div id="soundPanel" class="sound-panel" style="display:none;">
+    <strong>聲音</strong><button type="button" id="btnCloseSound" aria-label="關閉聲音設定">✕</button>
+    <label>背景音樂 <input type="range" id="bgmVolume" min="0" max="100" value="60"></label>
+    <label>音效 <input type="range" id="sfxVolume" min="0" max="100" value="70"></label>
+    <div class="sound-panel-btns">
+      <button class="pixel-btn small" id="btnMuteAll">全部靜音</button>
+      <button class="pixel-btn small" id="btnUnmuteAll">全部開啟</button>
+    </div>
+  </div>
+
+  <div id="startPage">
+    <div class="start-corner-btns">
+      <button class="start-square-btn" id="btnStartHelp" title="遊戲玩法">?</button>
+      <button class="start-square-btn" id="btnStartCredits" title="製作名單">★</button>
+    </div>
+    <div class="start-panel">
+      <div class="start-logo"><span>O</span><span>W</span><span>N</span><span>L</span><span>Y</span></div>
+      <div class="start-subtitle">像素小島生活</div>
+      <div id="startMainMenu" class="start-menu">
+        <button class="pixel-btn primary start-btn" id="btnStartEnter">進入世界</button>
+        <button class="pixel-btn info start-btn" id="btnStartSaveManager">存檔管理</button>
+      </div>
+      <div id="startSlotMenu" class="start-menu" style="display:none;">
+        <div class="start-slot-title">選擇要進入的存檔</div>
+        <div id="startSlotList" class="save-slot-list"></div>
+        <label class="save-ask-row"><input type="checkbox" id="startAskCheckbox" checked> 之後開啟遊戲時，先詢問要進入哪個存檔</label>
+        <button class="pixel-btn small" id="btnStartBack">← 返回</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="creditsModal" class="modal-backdrop">
+    <div class="modal-window pixel-box credits-box">
+      <div class="modal-title"><span>★ 製作名單</span><button class="pixel-btn small" id="btnCloseCredits">✕ 關閉</button></div>
+      <div class="credits-logo"><span>O</span><span>W</span><span>N</span><span>L</span><span>Y</span></div>
+      <div class="credits-subtitle">像素小島生活</div>
+      <div class="credits-rows">
+        <div class="credits-row"><span>遊戲製作</span><strong>X</strong></div>
+        <div class="credits-row"><span>共同開發</span><strong>Zec（Muse）</strong></div>
+        <div class="credits-row"><span>製作方式</span><strong>Vibe Coding</strong></div>
+      </div>
+      <p class="credits-note">一座由像素、性格與日常慢慢長成的小島。</p>
+    </div>
+  </div>
+
+  <div id="saveModal" class="modal-backdrop">
+    <div class="modal-window pixel-box" style="max-width:560px;">
+      <div class="modal-title"><span>💾 存檔管理</span><button class="pixel-btn small" id="btnCloseSave">✕ 關閉</button></div>
+      <p class="shop-hint">每個存檔是獨立世界。匯入存檔會新增一個存檔，不會覆蓋目前進度；切換存檔會先保存目前世界再重新載入。</p>
+      <div id="saveSlotList" class="save-slot-list"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+        <button class="pixel-btn success" id="btnNewWorld" style="flex:1;">🌱 開啟新世界</button>
+        <label class="pixel-btn info" style="flex:1;text-align:center;">⬆️ 匯入存檔<input type="file" id="saveImportInput" accept=".ownly-save,application/json" hidden></label>
+      </div>
+      <label class="save-ask-row"><input type="checkbox" id="saveAskOnStart"> 之後開啟遊戲時，先詢問要進入哪個存檔</label>
+    </div>
+  </div>
+
+  <!-- 2. 居民建立視窗 -->
+  <div id="creatorModal" class="modal-backdrop">
+    <div class="modal-window pixel-box">
+      <div class="modal-title">
+        <span id="creatorModalTitle">🎨 創造新居民</span>
+        <span style="display:inline-flex;gap:6px;">
+          <button class="pixel-btn small info" id="btnCreatorImport">⬆️ 匯入人物</button>
+          <button class="pixel-btn small" id="btnCloseCreator">✕ 關閉</button>
+        </span>
+      </div>
+
+      <div class="step-tabs">
+        <div class="step-tab active" id="tabStep1">步驟 1：繪製像素外觀</div>
+        <div class="step-tab" id="tabStep2">步驟 2：資料、食物與分組</div>
+      </div>
+
+      <!-- 步驟 1：像素繪圖器 -->
+      <div id="step1Section">
+        <div id="expandedTopBar">
+          <span>🎨 全螢幕放大繪圖模式</span>
+          <button class="pixel-btn small primary" id="btnCollapseCanvas">✓ 完成繪製並縮小</button>
+        </div>
+
+        <div class="editor-layout">
+          <div class="size-controls">
+            <strong>畫布尺寸：</strong>
+            <button class="pixel-btn small size-preset" data-w="12" data-h="12">12×12</button>
+            <button class="pixel-btn small size-preset active" data-w="16" data-h="16">16×16</button>
+            <button class="pixel-btn small size-preset" data-w="20" data-h="20">20×20</button>
+            <button class="pixel-btn small size-preset" data-w="24" data-h="24">24×24</button>
+            <span style="margin-left:4px;">自訂：</span>
+            <input type="number" id="customWidthInput" min="8" max="32" value="16" />
+            <span>×</span>
+            <input type="number" id="customHeightInput" min="8" max="32" value="16" />
+            <button class="pixel-btn small" id="btnApplyCustomSize">套用</button>
+          </div>
+
+          <div id="canvasViewport">
+            <canvas id="drawCanvas"></canvas>
+            <button type="button" id="btnExpandCanvas" title="放大畫布" aria-label="放大畫布">⛶</button>
+            <div id="layerToolRail" class="layer-tool-rail">
+              <button type="button" class="rail-btn tool-btn" data-tool="move" aria-label="移動及縮放圖層">✥</button>
+              <button type="button" class="rail-btn" id="btnFlipH" aria-label="左右翻轉">⇋</button>
+              <button type="button" class="rail-btn" id="btnFlipV" aria-label="上下翻轉">⇵</button>
+              <button type="button" class="rail-btn" id="btnResetCanvasView" aria-label="還原畫布位置"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 21s-6.5-5.4-6.5-10.2A6.5 6.5 0 0 1 12 4.3a6.5 6.5 0 0 1 6.5 6.5C18.5 15.6 12 21 12 21z" fill="currentColor"/><circle cx="12" cy="10.8" r="2.4" fill="#fff"/></svg></button>
+              <button type="button" class="rail-btn" id="btnCanvasHelp" aria-label="繪畫快捷鍵說明">?</button>
+              <button type="button" class="rail-btn" id="btnRailSide" aria-label="切換工具列左右位置">◧</button>
+            </div>
+            <div id="canvasHelpPanel" class="canvas-help-panel" style="display:none;">
+              <div class="canvas-help-card">
+                <button type="button" class="canvas-help-close" id="btnCloseCanvasHelp" aria-label="關閉說明">✕</button>
+                <strong>繪畫操作說明</strong>
+                <div class="canvas-help-cols">
+                  <section><h4>手機</h4><ul>
+                    <li>雙指捏合：放大縮細畫布</li>
+                    <li>雙指拖曳：移動畫布</li>
+                    <li>長按畫布：吸色（不會畫出顏色）</li>
+                    <li>雙指點按：復原</li>
+                    <li>單指雙點：還原畫布位置與縮放</li>
+                  </ul></section>
+                  <section><h4>電腦</h4><ul>
+                    <li>Ctrl+Z：復原</li>
+                    <li>Ctrl+Shift+Z：下一筆</li>
+                    <li>按住 Alt：吸色</li>
+                    <li>中鍵拖動：移動畫布</li>
+                    <li>中鍵雙擊：還原畫布位置與縮放</li>
+                    <li>滾輪：放大縮細畫布</li>
+                  </ul></section>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="drawingToolsArea">
+            <div class="tool-row">
+              <button class="pixel-btn small tool-btn active" data-tool="pen">✎</button>
+              <button class="pixel-btn small tool-btn" data-tool="eraser">⌫</button>
+              <button class="pixel-btn small tool-btn" data-tool="fill">◧</button>
+              <button class="pixel-btn small tool-btn" data-tool="picker">◎</button>
+              <button class="pixel-btn small" id="btnToggleMirror">◐</button>
+              <button class="pixel-btn small" id="btnUndo">↩</button>
+              <button class="pixel-btn small" id="btnRedo">↪</button>
+              <button class="pixel-btn small" id="btnClearCanvas">✕</button>
+            </div>
+            <div class="palette-grid" id="paletteContainer">
+              <label class="custom-color-swatch" title="自訂顏色"><input type="color" id="customColorPicker" value="#ff595e" aria-label="自訂顏色" /></label>
+            </div>
+            <div class="layer-panel">
+              <div class="layer-panel-head"><strong>圖層</strong><span>
+                <button type="button" class="pixel-btn small" id="btnAddLayer" title="新增圖層">＋</button>
+                <button type="button" class="pixel-btn small" id="btnLayerUp" title="上移圖層">↑</button>
+                <button type="button" class="pixel-btn small" id="btnLayerDown" title="下移圖層">↓</button>
+                <button type="button" class="pixel-btn small" id="btnDeleteLayer" title="刪除圖層">✕</button>
+              </span></div>
+              <div id="layerList"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="step1Footer" style="margin-top:14px; display:flex; justify-content:flex-end;">
+          <button class="pixel-btn primary" id="btnNextToStep2">下一步：設定資料 ➔</button>
+        </div>
+      </div>
+
+      <!-- 步驟 2：基本資料、同框身高對比、性取向與性格滑桿 -->
+      <div id="step2Section" style="display:none;">
+        <div class="form-grid">
+          <div>
+            <label class="personality-title">📋 基本資料</label>
+            <div class="form-group">
+              <label for="residentNameInput" id="nameLabel">居民名稱</label>
+              <input type="text" id="residentNameInput" class="text-input" maxlength="14" placeholder="請輸入名稱（例如：小星、阿橘）" />
+            </div>
+
+            <div class="form-group">
+              <label>人稱代名詞</label>
+              <div class="radio-group" id="pronounGroup">
+                <div class="radio-pill" data-val="he">他</div>
+                <div class="radio-pill active" data-val="she">她</div>
+                <div class="radio-pill" data-val="they">他們</div>
+                <div class="radio-pill" data-val="it">牠／它</div>
+                <div class="radio-pill" data-val="divine">祂</div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>性取向（可複選；三項都不選即無取向）</label>
+              <div class="radio-group" id="attractionGroup">
+                <div class="radio-pill attr-pill" data-attr="men">喜歡男性</div>
+                <div class="radio-pill attr-pill active" data-attr="women">喜歡女性</div>
+                <div class="radio-pill attr-pill" data-attr="nonbinary">喜歡非二元者</div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>移動方式</label>
+              <div class="radio-group" id="moveStyleGroup"></div>
+            </div>
+
+            <div class="food-preference-grid">
+              <div class="form-group">
+                <label >🍽️ 喜歡的食物</label>
+                <div id="favoriteFoodSelect" class="food-multi-select"></div>
+              </div>
+              <div class="form-group">
+                <label >🚫 討厭的食物</label>
+                <div id="dislikedFoodSelect" class="food-multi-select"></div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>平行島分組（全民島以外，另外加入哪些世界）</label>
+              <div id="residentGroupList" class="checkbox-list"></div>
+            </div>
+
+            <div class="form-group">
+              <label>身高設定：<span id="heightDisplayVal" style="color:#d97706; font-size:15px;">160 cm</span></label>
+              <input type="range" id="heightSlider" min="50" max="220" value="160" style="width:100%; accent-color:#3a86ff;" />
+              <div id="heightCompareBox">
+                <div style="font-size:12px; font-weight:700; margin-bottom:4px; color:#3d2c2e;">📏 居民同框身高對比預覽</div>
+                <canvas id="heightCompareCanvas" width="320" height="165"></canvas>
+                <div id="heightCompareHint" style="font-size:11px; color:#6e5d5f; margin-top:4px;">目前島上尚無其他居民，此處顯示標準公分刻度</div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="personality-title">🧠 性格特質調校</label>
+            <div class="personality-panel">
+              <div class="trait-slider-item">
+                <div class="trait-labels"><span>行動從容（1）</span><span>行動敏捷（8）</span></div>
+                <input type="range" class="trait-slider" id="traitSpeed" min="1" max="8" value="4" />
+              </div>
+              <div class="trait-slider-item">
+                <div class="trait-labels"><span>說話溫和（1）</span><span>說話直接（8）</span></div>
+                <input type="range" class="trait-slider" id="traitSpeech" min="1" max="8" value="4" />
+              </div>
+              <div class="trait-slider-item">
+                <div class="trait-labels"><span>表情內斂（1）</span><span>表情豐富（8）</span></div>
+                <input type="range" class="trait-slider" id="traitExpress" min="1" max="8" value="5" />
+              </div>
+              <div class="trait-slider-item">
+                <div class="trait-labels"><span>理性務實（1）</span><span>天馬行空（8）</span></div>
+                <input type="range" class="trait-slider" id="traitLogic" min="1" max="8" value="5" />
+              </div>
+              <div class="trait-slider-item">
+                <div class="trait-labels"><span>喜歡獨處（1）</span><span>熱情社交（8）</span></div>
+                <input type="range" class="trait-slider" id="traitSocial" min="1" max="8" value="5" />
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:14px; display:flex; justify-content:space-between; gap:10px;">
+          <button class="pixel-btn" id="btnBackToStep1">⬅ 返回修改畫作</button>
+          <button class="pixel-btn" id="btnExportCreatorResident">⬇️ 匯出人物 .ownly（連性格設定）</button>
+          <button class="pixel-btn success" id="btnFinishCreate">🏝️ 完成並入住小島！</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 小島居民名單視窗 -->
+  <div id="rosterModal" class="modal-backdrop">
+    <div class="modal-window pixel-box">
+      <div class="modal-title">
+        <span>👥 小島居民名單</span>
+        <button class="pixel-btn small" id="btnCloseRoster">✕ 關閉</button>
+      </div>
+      <div id="selfMissingBanner" style="display:none; background:#fff3cd; border:2px solid #3d2c2e; padding:10px; margin-bottom:12px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <span style="font-size:13px; font-weight:700;">💡 你尚未將「你自己」投放到小島上！</span>
+        <button class="pixel-btn small primary" id="btnCreateSelfFromRoster">✨ 立即創造我自己</button>
+      </div>
+      <div id="rosterContainer" class="resident-grid"></div>
+    </div>
+  </div>
+
+  <!-- 4. 商店／背包：先購買，再投放或直接投餵 -->
+  <div id="giftModal" class="modal-backdrop">
+    <div class="modal-window pixel-box" style="max-width:680px;">
+      <div class="modal-title">
+        <span>🛒 小島商店／背包</span>
+        <button class="pixel-btn small" id="btnCloseGift">✕ 關閉</button>
+      </div>
+      <div class="shop-toolbar">
+        <span id="shopCoinText">🪙 島幣：500</span>
+      </div>
+      <p class="shop-hint">先用島幣購買，物品會放入背包。之後可以拖曳或按「投放到島上」再點擊位置放置；如要直接投餵，請先在島上點擊居民，再使用居民卡片的投餵按鈕。居民互動會賺島幣，每日另有 100 島幣津貼。</p>
+      <div class="gift-grid" id="giftGrid"></div>
+    </div>
+  </div>
+
+  <!-- 5. 平行島分組 -->
+  <div id="groupModal" class="modal-backdrop">
+    <div class="modal-window pixel-box" style="max-width:680px;">
+      <div class="modal-title">
+        <span>🌀 平行島分組</span>
+        <button class="pixel-btn small" id="btnCloseGroups">✕ 關閉</button>
+      </div>
+      <p class="shop-hint">所有居民永遠同時存在於「全民島」。自訂分組是另一個平行世界：其中只有你選擇的居民，位置與關係發展和全民島分開；外觀、性格等居民資料則共用，編輯一次，兩邊同步。</p>
+      <div class="group-editor">
+        <label for="groupNameInput">平行島名稱</label>
+        <input type="text" id="groupNameInput" class="text-input" maxlength="18" placeholder="例如：夢境島、雙人世界、放空組" />
+        <label>哪些居民加入這個世界</label>
+        <div id="groupMemberList" class="checkbox-list"></div>
+        <div class="group-editor-actions">
+          <button class="pixel-btn primary" id="btnSaveGroup">＋ 建立平行島</button>
+          <button class="pixel-btn" id="btnCancelGroupEdit" style="display:none;">取消編輯</button>
+        </div>
+      </div>
+      <h3 class="group-list-title">已有平行島</h3>
+      <div id="groupList" class="group-list"></div>
+    </div>
+  </div>
+
+  <!-- 6. 建築：預設建築與自訂藍圖 -->
+  <div id="buildingModal" class="modal-backdrop">
+    <div class="modal-window pixel-box" style="max-width:760px;">
+      <div class="modal-title">
+        <span>🏗️ 建築</span>
+        <button class="pixel-btn small" id="btnCloseBuildings">✕ 關閉</button>
+      </div>
+      <p class="shop-hint">小島本身不會預先設有建築。選擇預設建築或自行繪製藍圖，再點擊島上位置，才會建成。每個平行島的建築會分開存放。</p>
+      <div class="ownly-import-row">
+        <label class="pixel-btn small primary">⬆️ 匯入 .ownly 素材<input type="file" id="ownlyImportInput" accept=".ownly,application/json" multiple hidden></label>
+      </div>
+      <div class="building-jump-nav">
+        <button class="pixel-btn small" data-building-jump="buildingPresetSection">預設建築</button>
+        <button class="pixel-btn small" data-building-jump="buildingCustomSection">自行繪製</button>
+        <button class="pixel-btn small" data-building-jump="buildingDecorSection">預設裝飾</button>
+        <button class="pixel-btn small" data-building-jump="buildingPlacedSection">已建造建築</button>
+        <button class="pixel-btn small pink" id="btnEnterBuildingEditFromModal">🧱 編輯模式</button>
+      </div>
+      <div class="building-section-title" id="buildingPresetSection">預設建築</div>
+      <div id="presetBuildingGrid" class="building-grid"></div>
+      <div class="building-section-title" id="buildingCustomSection" style="margin-top:18px;">自行繪製的建築藍圖</div>
+      <button class="pixel-btn pink" id="btnOpenBuildingEditor" style="margin-bottom:10px;">🎨 自行繪製一座建築</button>
+      <div id="customBlueprintGrid" class="building-grid"></div>
+      <div class="building-section-title" id="buildingDecorSection" style="margin-top:18px;">預設裝飾</div>
+      <div id="decorPresetGrid" class="building-grid"></div>
+      <div class="building-section-title" id="buildingPlacedSection" style="margin-top:18px;">已建造建築</div>
+      <div id="placedBuildingList" class="group-list"></div>
+    </div>
+  </div>
+
+
+  <!-- 建築詳情／室內 -->
+  <div id="buildingInteriorModal" class="modal-backdrop">
+    <div class="modal-window pixel-box building-interior-window">
+      <div class="modal-title">
+        <span id="buildingInteriorTitle">🏠 建築</span>
+        <button class="pixel-btn small" id="btnCloseBuildingInterior">✕ 關閉</button>
+      </div>
+      <div class="building-detail-row">
+        <input id="buildingRenameInput" maxlength="24" aria-label="建築名稱" />
+        <button class="pixel-btn small primary" id="btnRenameBuilding">改名</button>
+        <button class="pixel-btn small success" id="btnEnterBuildingInterior">進入室內</button>
+      </div>
+      <p class="shop-hint" id="buildingDetailInfo"></p>
+      <div id="buildingSpecialPanel"></div>
+      <canvas id="buildingInteriorCanvas" width="720" height="420"></canvas>
+      <div id="buildingInteriorEditor">
+        <div class="building-section-title">室內空間</div>
+        <div class="tool-row" id="interiorSceneRow">
+          <button class="pixel-btn small" id="btnInteriorPresetScene" data-interior-scene="default">預設空間</button>
+          <button class="pixel-btn small" data-interior-scene="cozy">溫馨房間</button>
+          <button class="pixel-btn small" data-interior-scene="cafe">咖啡空間</button>
+          <button class="pixel-btn small" data-interior-scene="custom">🎨 自行繪製</button>
+        </div>
+        <div id="interiorCustomEditor" style="display:none;">
+          <div class="building-section-title">自行繪製空間</div>
+          <div class="tool-row">
+            <input type="color" id="interiorPaintColor" value="#e63946" aria-label="室內繪畫顏色" />
+            <button class="pixel-btn small" id="btnInteriorErase">橡皮擦</button>
+            <button class="pixel-btn small" id="btnInteriorClear">🧹 拆掉整個空間</button>
+            <button class="pixel-btn small" id="btnInteriorRestoreBase">↩️ 回復預設底圖</button>
+          </div>
+          <div class="tool-row" id="furniturePalette"></div>
+          <p class="shop-hint">自行繪製會以目前預設空間作底圖；可直接在畫面上繪畫，或拆掉整個空間重新佈置。選擇家具後點擊室內畫面放置，點擊已放置家具可移除。</p>
+        </div>
+        <div class="building-section-title">室內模板</div>
+        <div class="tool-row">
+          <input id="interiorTemplateName" maxlength="24" placeholder="模板名稱" aria-label="模板名稱" style="flex:1;min-width:140px;padding:8px 10px;border-radius:10px;border:2px solid rgba(74,52,48,.25);font:inherit;font-weight:700;" />
+          <button class="pixel-btn small primary" id="btnSaveInteriorTemplate">💾 儲存目前室內做模板</button>
+        </div>
+        <div id="interiorTemplateList" class="interior-template-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 普通建築全屏室內 -->
+  <div id="fullscreenInterior" aria-hidden="true">
+    <canvas id="fullscreenInteriorCanvas" width="720" height="420"></canvas>
+    <div class="fullscreen-interior-menu">
+      <div class="fullscreen-interior-heading">
+        <strong id="fullscreenInteriorTitle">🏠 建築室內</strong>
+        <small id="fullscreenInteriorOccupants"></small>
+      </div>
+      <button class="pixel-btn" id="btnFullscreenInteriorEdit">✏️ 編輯建築</button>
+      <button class="pixel-btn" id="btnFullscreenInteriorExit">🚪 退出</button>
+    </div>
+    <aside id="fullscreenInteriorEditPanel" style="display:none;">
+      <div class="fullscreen-edit-title">✏️ 編輯建築</div>
+      <div class="building-detail-row">
+        <input id="fullscreenBuildingRenameInput" maxlength="24" aria-label="建築名稱" />
+        <button class="pixel-btn small primary" id="btnFullscreenRenameBuilding">改名</button>
+      </div>
+      <div id="fullscreenInteriorEditorSlot"></div>
+      <button class="pixel-btn success" id="btnFullscreenInteriorDone">完成編輯</button>
+    </aside>
+  </div>
+
+  <!-- 7. 自訂建築繪圖器 -->
+  <div id="buildingEditorModal" class="modal-backdrop">
+    <div class="modal-window pixel-box" style="max-width:720px;">
+      <div class="modal-title">
+        <span>🎨 自己畫建築</span>
+        <button class="pixel-btn small" id="btnCloseBuildingEditor">✕ 關閉</button>
+      </div>
+      <div class="building-editor-layout">
+        <div>
+          <div class="tool-row" style="margin-bottom:8px;">
+            <button class="pixel-btn small building-size-btn" data-size="16">16×16</button>
+            <button class="pixel-btn small building-size-btn active" data-size="24">24×24</button>
+            <button class="pixel-btn small building-size-btn" data-size="32">32×32</button>
+          </div>
+          <canvas id="buildingDrawCanvas" width="384" height="384"></canvas>
+          <div class="building-editor-note">透明位置不會顯示；建議在底部繪製地基或門口，建成後會更穩固。</div>
+        </div>
+        <div class="building-editor-side">
+          <label for="buildingNameInput">建築名稱</label>
+          <input type="text" id="buildingNameInput" class="text-input" maxlength="18" placeholder="例如：星空小屋" />
+          <label>工具</label>
+          <div class="tool-row">
+            <button class="pixel-btn small building-tool-btn active" data-tool="pen">✎</button>
+            <button class="pixel-btn small building-tool-btn" data-tool="eraser">⌫</button>
+            <button class="pixel-btn small building-tool-btn" data-tool="fill">◧</button>
+            <button class="pixel-btn small building-tool-btn" data-tool="picker">◎</button>
+          </div>
+          <label>顏色</label>
+          <div class="palette-grid" id="buildingPalette">
+            <input type="color" id="buildingColorPicker" value="#e63946" title="自訂顏色" style="width:32px; height:28px; border:2px solid #3d2c2e; padding:0; cursor:pointer;" />
+          </div>
+          <div class="tool-row">
+            <button class="pixel-btn small" id="btnBuildingUndo">↩</button>
+            <button class="pixel-btn small" id="btnBuildingRedo">↪</button>
+            <button class="pixel-btn small" id="btnBuildingClear">✕</button>
+          </div>
+          <button class="pixel-btn success" id="btnSaveBlueprint" style="width:100%; padding:11px;">💾 儲存藍圖並放置</button>
+          <div class="tool-row" style="margin-top:8px;">
+            <button class="pixel-btn small" id="btnExportBuildingDrawing" style="flex:1;">⬇️ 匯出建築 .ownly</button>
+            <button class="pixel-btn small" id="btnExportDecorDrawing" style="flex:1;">⬇️ 匯出做裝飾 .ownly</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script src="app.js?v=202612270314"></script>
+</body>
+</html>
