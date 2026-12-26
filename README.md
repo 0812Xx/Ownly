@@ -54,16 +54,19 @@ python3 tools/build.py
 
 模組清單與修改規則見 [`src/README.md`](src/README.md)。
 
-## 製作與鳴謝
+## 製作
 
 - 遊戲製作：X
 - 共同開發：Zec（Muse）
 - 製作方式：Vibe Coding
 
-特別鳴謝以下素材的創作者，讓小島有音樂、音效與字體：
-
-- 背景音樂：「Relaxing Happy Gaming Music」by JoelFazhari，來自 Pixabay。
-- 音效：Crisp Cozy。
-- 字體：Noto Sans TC 與 Press Start 2P，均採用 SIL Open Font License，授權文件見 `assets/font/`。
-
 目前仍在開發中，功能會持續更新。
+
+## Credits 鳴謝
+
+感謝以下創作者分享他們的作品，讓小島有音樂、音效與字體。Thank you!
+
+- **背景音樂**：「[Relaxing Happy Gaming Music - loopable - WORLD 1](https://pixabay.com/music/ambient-relaxing-happy-gaming-music-loopable-world-1-234942/)」by JoelFazhari，來自 [Pixabay](https://pixabay.com/)。感謝這首輕鬆愉快的循環音樂，陪伴島上的日常。
+- **音效**：[Crisp Cozy Free](https://anipixels.itch.io/crisp-cozy-free) by Anipixels。感謝這套溫暖可愛的介面音效，讓每一次點擊都有回應。
+- **標題字體**：[Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) by CodeMan38（SIL Open Font License，授權文件見 `assets/font/`）。感謝這款像素字體，為標題帶來復古遊戲感。
+- **中文字體**：[Noto Sans TC](https://fonts.google.com/specimen/Noto+Sans+TC)（SIL Open Font License，授權文件見 `assets/font/`）。感謝這款清晰易讀的字體，承載遊戲內的中文文字。
