@@ -150,7 +150,7 @@
       } else switchToSlot(btn.dataset.startSlot);
     }));
   }
-  document.getElementById('btnOpenSave').addEventListener('click', () => { renderSaveSlots(); document.getElementById('saveModal').classList.add('open'); });
+  document.getElementById('btnOpenSave').addEventListener('click', () => { renderSaveSlots(); syncPerfPills(); document.getElementById('saveModal').classList.add('open'); });
   document.getElementById('btnCloseSave').addEventListener('click', () => document.getElementById('saveModal').classList.remove('open'));
   document.getElementById('saveAskOnStart').addEventListener('change', event => {
     const reg = loadSlotRegistry(); reg.askOnStart = event.target.checked; saveSlotRegistry(reg);
@@ -168,7 +168,7 @@
     if (file && await importSaveAsSlot(file)) renderSaveSlots();
   });
   document.getElementById('btnStartSaveManager').addEventListener('click', () => {
-    renderSaveSlots();
+    renderSaveSlots(); syncPerfPills();
     document.getElementById('saveModal').classList.add('open');
   });
   function finishEnterWorld() {
