@@ -251,6 +251,23 @@
     renderDrawCanvas();
   });
 
+  // 自動描邊：以所有可見圖層合成的輪廓為準，描邊寫入目前圖層，顏色用目前選取色
+  document.getElementById('btnAutoOutline').addEventListener('click', () => {
+    const composite = compositePixelGrid();
+    const { grid: outlined, added } = outlineGrid(composite, currentColor);
+    if (!added) { showHint('沒有可描邊的位置：請先繪製內容，並在輪廓外留一格空間'); return; }
+    undoStack.push(cloneGrid(pixelGrid)); redoStack = [];
+    const next = cloneGrid(pixelGrid);
+    for (let y = 0; y < gridH; y++) for (let x = 0; x < gridW; x++) {
+      if (!composite[y][x] && outlined[y][x]) next[y][x] = outlined[y][x];
+    }
+    pixelGrid = next; syncActiveLayerGrid();
+    if (pixelLayers[activeLayerIndex] && !pixelLayers[activeLayerIndex].visible) {
+      pixelLayers[activeLayerIndex].visible = true; renderLayerList();
+    }
+    renderDrawCanvas();
+  });
+
   // 復原（Undo）與下一筆（Redo）
   document.getElementById('btnUndo').addEventListener('click', () => {
     if (undoStack.length > 0) {
@@ -427,17 +444,6 @@
     }
   }
 
-  function floodFill(startX, startY, targetColor, replacementColor) {
-    if (targetColor === replacementColor) return;
-    const stack = [[startX, startY]];
-    while (stack.length > 0) {
-      const [x, y] = stack.pop();
-      if (x < 0 || x >= gridW || y < 0 || y >= gridH) continue;
-      if (pixelGrid[y][x] !== targetColor) continue;
-      pixelGrid[y][x] = replacementColor;
-      stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
-    }
-  }
 
   function layerBBox() {
     let minX = gridW, minY = gridH, maxX = -1, maxY = -1;
@@ -504,7 +510,7 @@
     }
 
     if (currentTool === 'fill') {
-      floodFill(gx, gy, pixelGrid[gy][gx], currentColor);
+      floodFillGrid(pixelGrid, gx, gy, currentColor);
       renderDrawCanvas();
       return;
     }
