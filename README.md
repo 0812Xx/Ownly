@@ -66,7 +66,15 @@ python3 tools/build.py
 
 感謝以下創作者分享他們的作品，讓小島有音樂、音效與字體。Thank you!
 
-- **背景音樂**：「[Relaxing Happy Gaming Music - loopable - WORLD 1](https://pixabay.com/music/ambient-relaxing-happy-gaming-music-loopable-world-1-234942/)」by JoelFazhari，來自 [Pixabay](https://pixabay.com/)。感謝這首輕鬆愉快的循環音樂，陪伴島上的日常。
-- **音效**：[Crisp Cozy Free](https://anipixels.itch.io/crisp-cozy-free) by Anipixels。感謝這套溫暖可愛的介面音效，讓每一次點擊都有回應。
-- **標題字體**：[Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) by CodeMan38（SIL Open Font License，授權文件見 `assets/font/`）。感謝這款像素字體，為標題帶來復古遊戲感。
-- **中文字體**：[Noto Sans TC](https://fonts.google.com/specimen/Noto+Sans+TC)（SIL Open Font License，授權文件見 `assets/font/`）。感謝這款清晰易讀的字體，承載遊戲內的中文文字。
+- **背景音樂**：「[Relaxing Happy Gaming Music - loopable - WORLD 1](https://pixabay.com/music/ambient-relaxing-happy-gaming-music-loopable-world-1-234942/)」by JoelFazhari，來自 [Pixabay](https://pixabay.com/)。
+- **音效**：[Crisp Cozy Free](https://anipixels.itch.io/crisp-cozy-free) by Anipixels。
+- **標題字體**：[Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) by CodeMan38（SIL Open Font License，授權文件見 `assets/font/`）。
+- **中文字體**：[Noto Sans TC](https://fonts.google.com/specimen/Noto+Sans+TC)（SIL Open Font License，授權文件見 `assets/font/`）。
+
+## 版權
+
+© 2026 X。保留所有權利。
+
+本遊戲的程式碼、美術、文字與設計均屬作者所有。未經作者事先書面許可，不得複製、修改、改寫、再分發、轉售，或以任何形式作商業用途。
+
+上列第三方素材（音樂、音效、字體）的權利歸其原創作者所有，並按其各自授權條款使用，不受本版權聲明影響。
