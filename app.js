@@ -3,7 +3,7 @@
    源碼喺 src/ 入面按模組拆開（清單見 src/modules.txt）。
    改完模組要跑：python3 tools/build.py
    模組：00-boot-sound.js, 01-core-state.js, 02-utils-relationships.js, 03-personality.js, 04-pixel-editor.js, 05-height.js, 06-creator.js, 07-guide-roster.js, 07b-parallel-worlds.js, 08-shop.js, 08b-buildings.js, 08c-saves-start.js, 09-scene-render.js, 10-resident-behaviour.js, 11-main-loop.js
-   源碼 sha256（前16位）：0de45e8cccea54b7
+   源碼 sha256（前16位）：12889a87e0fd0062
    ============================================================ */
 (() => {
   const STORAGE_KEY = 'pixel_island_life_save_v1';
@@ -1810,7 +1810,7 @@
     if (existingSample.length === 0) {
       hintEl.textContent = '目前島上尚無其他居民，此處顯示標準公分刻度';
     } else {
-      hintEl.textContent = `最多同框三人：2 位現有居民＋正在設定的一位；人多時自動挑身高最接近的 2 位`;
+      hintEl.textContent = `最多同框三人：${existingSample.length} 位現有居民＋正在設定的一位；人多時自動挑身高最接近的 2 位`;
     }
 
     const items = [
@@ -2086,7 +2086,8 @@
       const year = today.getFullYear() - age - (month !== null && !passed ? 1 : 0);
       return { birth: normalizeBirth({ year, month, day, yearKnown: false }) };
     }
-    return { error: '請填寫出生年份，或填寫年齡。' };
+    // 只填生日月日亦可：年齡不顯示，星座照計
+    return { birth: normalizeBirth({ year: null, month, day, yearKnown: false }) };
   }
   function syncBirthPreview() {
     const el = document.getElementById('birthPreview');
@@ -3794,7 +3795,7 @@
       } else switchToSlot(btn.dataset.startSlot);
     }));
   }
-  document.getElementById('btnOpenSave').addEventListener('click', () => { renderSaveSlots(); document.getElementById('saveModal').classList.add('open'); });
+  document.getElementById('btnOpenSave').addEventListener('click', () => { renderSaveSlots(); syncPerfPills(); document.getElementById('saveModal').classList.add('open'); });
   document.getElementById('btnCloseSave').addEventListener('click', () => document.getElementById('saveModal').classList.remove('open'));
   document.getElementById('saveAskOnStart').addEventListener('change', event => {
     const reg = loadSlotRegistry(); reg.askOnStart = event.target.checked; saveSlotRegistry(reg);
@@ -3812,7 +3813,7 @@
     if (file && await importSaveAsSlot(file)) renderSaveSlots();
   });
   document.getElementById('btnStartSaveManager').addEventListener('click', () => {
-    renderSaveSlots();
+    renderSaveSlots(); syncPerfPills();
     document.getElementById('saveModal').classList.add('open');
   });
   function finishEnterWorld() {
