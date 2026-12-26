@@ -339,7 +339,7 @@
     }
 
     if (residents.length >= residentCap()) {
-      gameAlert(`已達到居民上限（${residentCap()} 位）。如裝置效能夠，可在存檔管理改為高配置後再新增。`);
+      gameAlert(residentCapMessage());
       return;
     }
     const finalName = rawName || (creatingSelfMode ? '我' : `居民${residents.length + 1}號`);
