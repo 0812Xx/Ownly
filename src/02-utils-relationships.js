@@ -9,6 +9,39 @@
     return grid.map(row => [...row]);
   }
 
+  // 全局自動描邊：所有繪畫場景（居民／建築／之後的服裝、食物）共用。
+  // 在輪廓外一格的透明位置填上描邊色（八方向），不覆蓋已有像素。
+  // 回傳 { grid, added }；added 為 0 代表無可描邊位置（空白或貼滿畫布）。
+  // 全局填色：所有繪畫場景共用，就地修改 grid
+  function floodFillGrid(grid, startX, startY, replacement) {
+    const h = grid.length, w = h ? grid[0].length : 0;
+    if (startX < 0 || startX >= w || startY < 0 || startY >= h) return;
+    const target = grid[startY][startX];
+    if (target === replacement) return;
+    const stack = [[startX, startY]];
+    while (stack.length) {
+      const [x, y] = stack.pop();
+      if (x < 0 || x >= w || y < 0 || y >= h || grid[y][x] !== target) continue;
+      grid[y][x] = replacement;
+      stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+    }
+  }
+  function outlineGrid(grid, color) {
+    const h = grid.length, w = h ? grid[0].length : 0;
+    const out = cloneGrid(grid);
+    let added = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (grid[y][x]) continue;
+      let near = false;
+      for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx >= 0 && nx < w && ny >= 0 && ny < h && grid[ny][nx]) { near = true; break; }
+      }
+      if (near) { out[y][x] = color; added++; }
+    }
+    return { grid: out, added };
+  }
+
   function getPronounLabel(p) {
     if (p === 'he') return '他';
     if (p === 'she') return '她';
@@ -41,8 +74,53 @@
   function attractionTargetForPronoun(p) {
     if (p === 'he') return 'men';
     if (p === 'she') return 'women';
-    if (p === 'they') return 'nonbinary';
-    return null;
+    // 他／她以外（他們、祂、牠／它）一律歸納為非二元者，按取向戀愛
+    return 'nonbinary';
+  }
+  function isAttractedTo(a, b) {
+    if (!a || !b) return false;
+    return normalizeAttractions(a.attractions).includes(attractionTargetForPronoun(b.pronoun));
+  }
+
+  // 生日／年齡／星座（只作記錄顯示，不影響性格與關係）
+  // birth = { year, month, day, yearKnown }；yearKnown=false 代表玩家只填年齡，
+  // year 為推算出生年，年齡仍隨生日增長。month/day 可為 null（只填年齡）。
+  function normalizeBirth(b) {
+    if (!b || typeof b !== 'object') return null;
+    const year = Number.isInteger(b.year) ? b.year : null;
+    let month = Number.isInteger(b.month) && b.month >= 1 && b.month <= 12 ? b.month : null;
+    let day = Number.isInteger(b.day) && b.day >= 1 && b.day <= 31 ? b.day : null;
+    if (month && day) {
+      const maxDay = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+      if (day > maxDay) day = maxDay;
+    } else { month = null; day = null; }
+    if (year === null && month === null) return null;
+    return { year, month, day, yearKnown: Boolean(b.yearKnown && year !== null) };
+  }
+  function residentAge(r, today = new Date()) {
+    const b = normalizeBirth(r && r.birth);
+    if (!b || b.year === null) return null;
+    let age = today.getFullYear() - b.year;
+    if (b.month && (today.getMonth() + 1 < b.month || (today.getMonth() + 1 === b.month && today.getDate() < b.day))) age--;
+    return Math.max(0, age);
+  }
+  function zodiacFor(month, day) {
+    if (!month || !day) return null;
+    const names = ['摩羯座','水瓶座','雙魚座','白羊座','金牛座','雙子座','巨蟹座','獅子座','處女座','天秤座','天蠍座','射手座','摩羯座'];
+    const starts = [20, 19, 21, 20, 21, 22, 23, 23, 23, 24, 23, 22];
+    return day < starts[month - 1] ? names[month - 1] : names[month];
+  }
+  function birthLabel(r) {
+    const b = normalizeBirth(r && r.birth);
+    if (!b) return '生日：未設定';
+    const age = residentAge(r);
+    const zodiac = zodiacFor(b.month, b.day);
+    const date = b.month ? `${b.yearKnown ? b.year + '年' : ''}${b.month}月${b.day}日` : '';
+    return `🎂 ${date}${age !== null ? ` · ${age}歲` : ''}${zodiac ? ` · ${zodiac}` : ''}`.replace('🎂  ·', '🎂 ');
+  }
+  function isBirthdayToday(r, today = new Date()) {
+    const b = normalizeBirth(r && r.birth);
+    return Boolean(b && b.month === today.getMonth() + 1 && b.day === today.getDate());
   }
 
   function getDisplayName(resident) {
@@ -57,13 +135,31 @@
   }
 
   function canRomance(a, b) {
-    const aAttr = normalizeAttractions(a.attractions);
-    const bAttr = normalizeAttractions(b.attractions);
-    const bTarget = attractionTargetForPronoun(b.pronoun);
-    const aTarget = attractionTargetForPronoun(a.pronoun);
-    const aLikesB = Boolean(bTarget && aAttr.includes(bTarget));
-    const bLikesA = Boolean(aTarget && bAttr.includes(aTarget));
-    return aLikesB && bLikesA;
+    return isAttractedTo(a, b) && isAttractedTo(b, a);
+  }
+
+  // 單向階段：取向唔符合嗰一方唔會進入曖昧，只會係摯友；
+  // 符合嗰一方可以單向曖昧。戀人必須雙向取向都符合。
+  function getRelationshipStageFor(a, b, score) {
+    if (!a || !b) return getRelationshipStage(score);
+    if (score >= 75 && canRomance(a, b)) return '戀人';
+    if (score >= 50) {
+      if (canRomance(a, b)) return '曖昧／摯友';
+      return isAttractedTo(a, b) ? '單向曖昧' : '摯友';
+    }
+    if (score >= 25) return '好朋友';
+    return '初識';
+  }
+  // 雙人共用顯示（合拍館、日誌）：唔偏向任何一方
+  function getRelationshipStagePair(a, b, score) {
+    if (!a || !b) return getRelationshipStage(score);
+    if (score >= 75 && canRomance(a, b)) return '戀人';
+    if (score >= 50) {
+      if (canRomance(a, b)) return '曖昧／摯友';
+      return (isAttractedTo(a, b) || isAttractedTo(b, a)) ? '單向曖昧／摯友' : '摯友';
+    }
+    if (score >= 25) return '好朋友';
+    return '初識';
   }
 
   const relationshipTheatreQueue = [];
@@ -145,8 +241,8 @@
     a.relationships[b.id] = nextScore;
     b.relationships[a.id] = nextScore;
 
-    const prevStage = getRelationshipStage(prevA);
-    const nextStage = getRelationshipStage(nextScore);
+    const prevStage = getRelationshipStagePair(a, b, prevA);
+    const nextStage = getRelationshipStagePair(a, b, nextScore);
     if (prevStage !== nextStage && ['好朋友','戀人'].includes(nextStage)) {
       addLog(nextStage === '戀人'
         ? `💞 <strong>${getDisplayName(a)}</strong> 與 <strong>${getDisplayName(b)}</strong> 成為戀人。`
@@ -382,7 +478,9 @@
         lastSavedAt: Date.now(),
         gameMinutes,
         hasPlayerSelf,
+        perfMode,
         coins,
+        lastCoinTopUpDate,
         inventory,
         groups,
         currentWorldId,
@@ -427,6 +525,7 @@
           dislikedFoods: residentDislikedFoods(r),
           moveStyle: normalizeMoveStyle(r.moveStyle),
           heightCm: r.heightCm,
+          birth: normalizeBirth(r.birth),
           personality: r.personality,
           traits: r.traits || (r.personality && r.personality.traits) || null,
           grid: encodeGridForSave(r.grid),
@@ -481,9 +580,11 @@
       const data = JSON.parse(raw);
 
       hasPlayerSelf = Boolean(data.hasPlayerSelf);
+      perfMode = ['high','low'].includes(data.perfMode) ? data.perfMode : null;
       gameMinutes = typeof data.gameMinutes === 'number' ? data.gameMinutes : 8 * 60;
       lastCoinDay = Math.floor(gameMinutes / 1440);
       coins = Number.isFinite(data.coins) ? Math.max(0, Math.floor(data.coins)) : 500;
+      lastCoinTopUpDate = typeof data.lastCoinTopUpDate === 'string' ? data.lastCoinTopUpDate : '';
       GIFTS.forEach(g => {
         inventory[g.id] = Math.max(0, Math.floor(Number(data.inventory && data.inventory[g.id]) || 0));
       });
@@ -510,6 +611,7 @@
           favoriteFoods: residentFavoriteFoods(rd),
           dislikedFoods: residentDislikedFoods(rd),
           moveStyle: normalizeMoveStyle(rd.moveStyle),
+          birth: normalizeBirth(rd.birth),
           traits: rd.traits || (rd.personality && rd.personality.traits) || null,
           personality: (rd.traits || (rd.personality && rd.personality.traits)) ? classifyPersonality(rd.traits || rd.personality.traits) : rd.personality,
           worldPositions,
