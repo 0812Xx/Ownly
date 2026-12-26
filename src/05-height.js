@@ -32,12 +32,12 @@
       heightCompareCtx.fillText(`${cm}cm`, 4, y - 2);
     });
 
-    const existingSample = visibleResidents().filter(r => r.id !== editingResidentId).sort((a,b) => Math.abs(a.heightCm - newHeightCm) - Math.abs(b.heightCm - newHeightCm)).slice(0, 4);
+    const existingSample = visibleResidents().filter(r => r.id !== editingResidentId).sort((a,b) => Math.abs(a.heightCm - newHeightCm) - Math.abs(b.heightCm - newHeightCm)).slice(0, 2);
     const hintEl = document.getElementById('heightCompareHint');
     if (existingSample.length === 0) {
       hintEl.textContent = '目前島上尚無其他居民，此處顯示標準公分刻度';
     } else {
-      hintEl.textContent = `最多同框 4 位現有居民＋正在設定的一位；人多時自動挑身高最接近的 4 位`;
+      hintEl.textContent = `最多同框三人：2 位現有居民＋正在設定的一位；人多時自動挑身高最接近的 2 位`;
     }
 
     const items = [
