@@ -16,7 +16,19 @@
   let coins = 500;
   let inventory = {};
   let lastCoinDay = 0;
+  let lastCoinTopUpDate = '';
   let hasPlayerSelf = false;
+  let perfMode = null; // 'high' | 'low'，null = 未揀（第一次入 game 喺歡迎版面揀）
+  const PERF_RESIDENT_CAPS = { low: 24, high: 60 };
+  function residentCap() { return PERF_RESIDENT_CAPS[perfMode] || PERF_RESIDENT_CAPS.high; }
+  function recommendedPerfMode() {
+    const cores = navigator.hardwareConcurrency || 8;
+    const mem = navigator.deviceMemory || 8;
+    return (cores <= 4 || mem <= 4) ? 'low' : 'high';
+  }
+  function perfModeLabel(mode) {
+    return mode === 'low' ? `低配置（最多 ${PERF_RESIDENT_CAPS.low} 位居民）` : `高配置（最多 ${PERF_RESIDENT_CAPS.high} 位居民）`;
+  }
   let creatingSelfMode = false;
   let editingResidentId = null;
   let editorPersonalityDirty = false;
@@ -275,5 +287,21 @@
     if (badge) badge.textContent = `🪙 ${coins}`;
     const shopText = document.getElementById('shopCoinText');
     if (shopText) shopText.textContent = `🪙 島幣：${coins}`;
+  }
+
+  // 每日島幣補底（金錢系統定案）：餘額低於門檻時每日補回門檻，
+  // 基本食物永遠買得起，不會卡關；只補底、不累積，避免刷錢。
+  const COIN_DAILY_FLOOR = 100;
+  function applyDailyCoinTopUp() {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+    if (lastCoinTopUpDate === today) return false;
+    lastCoinTopUpDate = today;
+    if (coins >= COIN_DAILY_FLOOR) return false;
+    coins = COIN_DAILY_FLOOR;
+    updateCoinBadges();
+    addLog(`🪙 每日島幣補底：餘額已補回 ${COIN_DAILY_FLOOR} 島幣，基本食物隨時買得起。`);
+    saveIslandState();
+    return true;
   }
 
