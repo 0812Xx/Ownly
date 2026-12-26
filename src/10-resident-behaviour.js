@@ -141,11 +141,14 @@
           const dx = r.interiorTargetX - r.interiorX, dy = r.interiorTargetY - r.interiorY, dist = Math.hypot(dx, dy) || 1;
           r.interiorX += dx / dist * 34 * dt; r.interiorY += dy / dist * 18 * dt; r.facing = dx >= 0 ? 1 : -1;
         }
-        if (Math.random() < dt * 0.045) {
-          const lines = ['這裏很舒服。','要不要一起休息？','我喜歡這個房間。','今天過得不錯。','在室內也很開心。'];
+        const occupants = residents.filter(other => other.id !== r.id && other.insideBuildingUid === r.insideBuildingUid);
+        if (Math.random() < dt * 0.045 && talksToSelf(r)) {
+          // 情境邏輯：獨自一人時不說需要有人在旁才成立的句子
+          const lines = occupants.length
+            ? ['這裡很舒服。','要不要一起休息？','我喜歡這個房間。','今天過得不錯。','在室內也很開心。']
+            : ['這裡很舒服。','我喜歡這個房間。','今天過得不錯。','在室內也很開心。','一個人靜靜待著也不錯。'];
           r.speechBubble = lines[Math.floor(Math.random() * lines.length)]; r.speechTimer = 2.6;
         }
-        const occupants = residents.filter(other => other.id !== r.id && other.insideBuildingUid === r.insideBuildingUid);
         if (occupants.length && Math.random() < dt * 0.03) {
           const partner = occupants[Math.floor(Math.random() * occupants.length)];
           r.interiorTargetX = (partner.interiorX || 360) + (r.interiorX < (partner.interiorX || 360) ? -72 : 72);
@@ -204,7 +207,7 @@
             const target = pointInIsland(tx, ty, 0.97) ? { x: tx, y: ty } : { x: leader.x, y: leader.y + 10 };
             moveResidentToward(r, target.x, target.y, sharedSpeed * (gap > 58 ? 1.65 : 1.12), dt);
           }
-          r.actionText = `正在與${getDisplayName(partner)}一起散步（${getRelationshipStage(r.relationships[partner.id] || 0)}）`;
+          r.actionText = `正在與${getDisplayName(partner)}一起散步（${getRelationshipStageFor(r, partner, r.relationships[partner.id] || 0)}）`;
           return;
         }
         r.companionId = null;
@@ -346,6 +349,13 @@
     if (pointInIsland(nextX, nextY, 0.97) || pointOnBridge(nextX, nextY)) { r.x = nextX; r.y = nextY; }
     return Math.hypot(targetX - r.x, targetY - r.y);
   }
+  // 是否會自言自語跟性格：社交與表情越強越常自言自語，兩者都低就不自言自語
+  function talksToSelf(r) {
+    const traits = r.traits || (r.personality && r.personality.traits) || {};
+    const social = traits.social ?? 4, express = traits.express ?? 5;
+    if (social <= 2 && express <= 3) return false;
+    return Math.random() < Math.max(0.05, Math.min(0.85, 0.1 + (social - 1) * 0.06 + (express - 1) * 0.04));
+  }
   function decideNextAction(r) {
     // 主動去找人：社交性格越強越常發生；優先找關係好、口味相近的人
     const traits = r.traits || (r.personality && r.personality.traits) || {};
@@ -388,7 +398,7 @@
         '小島的陽光讓人心情愉快。',
         '想在樹蔭下休息一會兒。'
       ];
-      if (Math.random() < 0.45) {
+      if (talksToSelf(r)) {
         r.speechBubble = thoughts[Math.floor(Math.random() * thoughts.length)];
         r.speechTimer = 3.5;
       }
@@ -480,7 +490,9 @@
     const nameB = getDisplayName(b);
     const pronA = getPronounWord(a.pronoun);
     const score = adjustRelationship(a, b, isManualMatch ? 3.5 : 1.8);
-    const stage = getRelationshipStage(score);
+    const stage = getRelationshipStagePair(a, b, score);
+    const stageA = getRelationshipStageFor(a, b, score);
+    const stageB = getRelationshipStageFor(b, a, score);
 
     const sayA = isManualMatch ? `和你在一起真開心！（${stage}）` : `${b.isSelf ? '你' : b.name}，今天天氣真好！`;
     const sayB = isManualMatch ? '我也好喜歡和你一起相處！' : '是啊，我們一起去海邊走走吧！';
@@ -512,8 +524,8 @@
         startCompanionWalk(a, b, duration);
       }
     }
-    a.actionText = `正在與${nameB}互動（${stage}）`;
-    b.actionText = `正在與${nameA}互動（${stage}）`;
+    a.actionText = `正在與${nameB}互動（${stageA}）`;
+    b.actionText = `正在與${nameA}互動（${stageB}）`;
 
     if (isManualMatch) {
       addLog(`💘 你將<strong>${nameA}</strong>拖到了<strong>${nameB}</strong>身邊，兩人互動後關係度提升至 ${score}（<strong>${stage}</strong>）！`);
