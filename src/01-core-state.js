@@ -18,15 +18,23 @@
   let lastCoinTopUpDate = '';
   let hasPlayerSelf = false;
   let perfMode = null; // 'high' | 'low'，null = 未揀（第一次入 game 喺歡迎版面揀）
-  const PERF_RESIDENT_CAPS = { low: 24, high: 60 };
-  function residentCap() { return PERF_RESIDENT_CAPS[perfMode] || PERF_RESIDENT_CAPS.high; }
+  const PERF_RESIDENT_CAPS = { low: 24, standard: 40, high: 60 };
+  function residentCap() { return PERF_RESIDENT_CAPS[perfMode] || PERF_RESIDENT_CAPS.standard; }
+  function residentCapMessage() {
+    const mode = perfMode || recommendedPerfMode();
+    return mode === 'high'
+      ? `已達到居民人數上限（${residentCap()} 位），這已是最高配置。`
+      : `已達到${perfModeLabel(mode)}的居民上限（${residents.length} 位）。如裝置效能夠，可在存檔管理改為較高配置。`;
+  }
   function recommendedPerfMode() {
     const cores = navigator.hardwareConcurrency || 8;
     const mem = navigator.deviceMemory || 8;
-    return (cores <= 4 || mem <= 4) ? 'low' : 'high';
+    return (cores <= 4 || mem <= 4) ? 'low' : (cores >= 12 ? 'high' : 'standard');
   }
   function perfModeLabel(mode) {
-    return mode === 'low' ? `低配置（最多 ${PERF_RESIDENT_CAPS.low} 位居民）` : `高配置（最多 ${PERF_RESIDENT_CAPS.high} 位居民）`;
+    const names = { low: '低配置', standard: '標準配置', high: '高配置' };
+    const key = PERF_RESIDENT_CAPS[mode] ? mode : 'standard';
+    return `${names[key]}（最多 ${PERF_RESIDENT_CAPS[key]} 位居民）`;
   }
   let creatingSelfMode = false;
   let editingResidentId = null;
