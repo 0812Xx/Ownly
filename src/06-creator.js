@@ -202,7 +202,8 @@
       const year = today.getFullYear() - age - (month !== null && !passed ? 1 : 0);
       return { birth: normalizeBirth({ year, month, day, yearKnown: false }) };
     }
-    return { error: '請填寫出生年份，或填寫年齡。' };
+    // 只填生日月日亦可：年齡不顯示，星座照計
+    return { birth: normalizeBirth({ year: null, month, day, yearKnown: false }) };
   }
   function syncBirthPreview() {
     const el = document.getElementById('birthPreview');
