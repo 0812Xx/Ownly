@@ -1,17 +1,47 @@
   /* =========================================================
      7. 開場引導與居民名單
   ========================================================= */
+  let guidePerfChoice = null;
+  function syncPerfPills() {
+    const current = guidePerfChoice || perfMode || recommendedPerfMode();
+    document.querySelectorAll('#perfModeGroup .radio-pill').forEach(p => p.classList.toggle('active', p.dataset.perf === current));
+    document.querySelectorAll('#perfModeGroupSave .radio-pill').forEach(p => p.classList.toggle('active', p.dataset.perf === (perfMode || recommendedPerfMode())));
+    const rec = document.getElementById('perfRecommendText');
+    if (rec) rec.textContent = `按你的裝置估計，推薦${perfModeLabel(recommendedPerfMode())}。`;
+    const cur = document.getElementById('perfCurrentText');
+    if (cur) cur.textContent = `目前居民 ${residents.length} 位；${perfMode ? '目前為' + perfModeLabel(perfMode) : '尚未選擇配置，預設按推薦'}。改為低配置不會刪除現有居民，只會限制新增。`;
+  }
+  document.querySelectorAll('#perfModeGroup .radio-pill').forEach(p => {
+    p.addEventListener('click', () => { guidePerfChoice = p.dataset.perf; syncPerfPills(); });
+  });
+  document.querySelectorAll('#perfModeGroupSave .radio-pill').forEach(p => {
+    p.addEventListener('click', () => { perfMode = p.dataset.perf; guidePerfChoice = perfMode; syncPerfPills(); saveIslandState(); });
+  });
+  function commitGuidePerfChoice() {
+    perfMode = guidePerfChoice || perfMode || recommendedPerfMode();
+    syncPerfPills(); saveIslandState();
+  }
+  syncPerfPills();
+
   document.getElementById('btnGuideCreateSelf').addEventListener('click', () => {
+    commitGuidePerfChoice();
     document.getElementById('guideModal').classList.remove('open');
     openCreator(true);
   });
 
   document.getElementById('btnGuideCreateOther').addEventListener('click', () => {
+    commitGuidePerfChoice();
     document.getElementById('guideModal').classList.remove('open');
     openCreator(false);
   });
 
-  document.getElementById('btnOpenCreator').addEventListener('click', () => openCreator(false));
+  document.getElementById('btnOpenCreator').addEventListener('click', () => {
+    if (residents.length >= residentCap()) {
+      gameAlert(`已達到${perfModeLabel(perfMode || recommendedPerfMode())}的居民上限（${residents.length} 位）。如裝置效能夠，可在存檔管理改為高配置。`);
+      return;
+    }
+    openCreator(false);
+  });
 
   const rosterModal = document.getElementById('rosterModal');
 
@@ -27,7 +57,7 @@
         const rels = Object.entries(r.relationships || {})
           .map(([otherId, score]) => {
             const other = residents.find(x => x.id === otherId);
-            return other ? `${getDisplayName(other)}：${getRelationshipStage(score)}` : null;
+            return other ? `${getDisplayName(other)}：${getRelationshipStageFor(r, other, score)}` : null;
           })
           .filter(Boolean)
           .slice(0, 2)
@@ -40,7 +70,7 @@
               ${r.isSelf ? `⭐ 你（${escapeHtml(r.name)}）` : escapeHtml(r.name)}
             </div>
             <div style="font-size:12px; color:#6e5d5f;">
-              ${getPronounLabel(r.pronoun)} · ${r.heightCm} cm
+              ${getPronounLabel(r.pronoun)} · ${r.heightCm} cm${normalizeBirth(r.birth) ? `<br>${birthLabel(r)}` : ''}
             </div>
             <div style="font-size:11px; color:#ff5d8f; font-weight:700;">
               ${getAttractionsLabel(r.attractions)}
@@ -202,7 +232,7 @@
       return;
     }
     document.getElementById('followName').textContent = r.isSelf ? `⭐ 你（${r.name}）` : r.name;
-    document.getElementById('followMeta').textContent = `${getPronounLabel(r.pronoun)} · ${r.heightCm}cm`;
+    document.getElementById('followMeta').textContent = `${getPronounLabel(r.pronoun)} · ${r.heightCm}cm${normalizeBirth(r.birth) ? ' · ' + birthLabel(r) : ''}`;
     document.getElementById('followAttrText').textContent = getAttractionsLabel(r.attractions);
     const groupNames = residentGroupNames(r);
     document.getElementById('followExtraText').textContent =
@@ -222,7 +252,7 @@
         relEntries.map(([otherId, score]) => {
           const other = residents.find(x => x.id === otherId);
           if (!other) return '';
-          return `<div class="rel-item"><span>${getDisplayName(other)}</span><strong>${getRelationshipStage(score)} (${score})</strong></div>`;
+          return `<div class="rel-item"><span>${getDisplayName(other)}</span><strong>${getRelationshipStageFor(r, other, score)} (${score})</strong></div>`;
         }).join('');
     }
 
