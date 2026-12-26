@@ -582,7 +582,6 @@
       hasPlayerSelf = Boolean(data.hasPlayerSelf);
       perfMode = ['high','low'].includes(data.perfMode) ? data.perfMode : null;
       gameMinutes = typeof data.gameMinutes === 'number' ? data.gameMinutes : 8 * 60;
-      lastCoinDay = Math.floor(gameMinutes / 1440);
       coins = Number.isFinite(data.coins) ? Math.max(0, Math.floor(data.coins)) : 500;
       lastCoinTopUpDate = typeof data.lastCoinTopUpDate === 'string' ? data.lastCoinTopUpDate : '';
       GIFTS.forEach(g => {
@@ -741,7 +740,6 @@
         r.worldRelationships.all = { ...(r.relationships || {}) };
       });
       applyResidentWorldState(currentWorldId);
-      lastCoinDay = Math.floor(gameMinutes / 1440);
 
       updatePopulationBadge();
       updateCoinBadges();
