@@ -146,6 +146,7 @@
     renderFavoriteFoodPills();
     selectedMoveStyle = residentToEdit ? normalizeMoveStyle(residentToEdit.moveStyle) : 'normal';
     renderMoveStylePills();
+    setBirthInputs(residentToEdit ? residentToEdit.birth : null);
     selectedGroupIds = new Set(residentToEdit
       ? groups.filter(g => g.memberIds.includes(residentToEdit.id)).map(g => g.id)
       : (currentWorldId !== 'all' ? [currentWorldId] : []));
@@ -165,6 +166,52 @@
     document.getElementById('rosterModal').classList.remove('open');
     openCreator(false, resident);
   }
+
+  function setBirthInputs(birth) {
+    const b = normalizeBirth(birth);
+    document.getElementById('birthYearInput').value = b && b.yearKnown ? b.year : '';
+    document.getElementById('birthMonthInput').value = b && b.month ? b.month : '';
+    document.getElementById('birthDayInput').value = b && b.day ? b.day : '';
+    document.getElementById('ageInput').value = b && !b.yearKnown ? (residentAge({ birth: b }) ?? '') : '';
+    syncBirthPreview();
+  }
+  // 回傳 { birth } 或 { error }；全部留空 = 未設定
+  function readBirthInputs() {
+    const yearRaw = document.getElementById('birthYearInput').value.trim();
+    const monthRaw = document.getElementById('birthMonthInput').value.trim();
+    const dayRaw = document.getElementById('birthDayInput').value.trim();
+    const ageRaw = document.getElementById('ageInput').value.trim();
+    if (!yearRaw && !monthRaw && !dayRaw && !ageRaw) return { birth: null };
+    const month = monthRaw ? Number(monthRaw) : null;
+    const day = dayRaw ? Number(dayRaw) : null;
+    if ((month === null) !== (day === null)) return { error: '生日月份與日期請一併填寫，或兩者都留空。' };
+    if (month !== null && (month < 1 || month > 12 || day < 1 || day > [31,29,31,30,31,30,31,31,30,31,30,31][month-1])) {
+      return { error: '生日日期不正確，請檢查月份與日期。' };
+    }
+    const today = new Date();
+    if (yearRaw) {
+      const year = Number(yearRaw);
+      if (!Number.isInteger(year) || year < 1900 || year > today.getFullYear()) return { error: '出生年份不正確。' };
+      return { birth: normalizeBirth({ year, month, day, yearKnown: true }) };
+    }
+    if (ageRaw) {
+      const age = Number(ageRaw);
+      if (!Number.isInteger(age) || age < 0 || age > 150) return { error: '年齡請填 0–150 之間的整數。' };
+      // 推算出生年：今年生日未到就再減一年，之後年齡隨生日自動增長
+      const passed = month !== null && (today.getMonth() + 1 > month || (today.getMonth() + 1 === month && today.getDate() >= day));
+      const year = today.getFullYear() - age - (month !== null && !passed ? 1 : 0);
+      return { birth: normalizeBirth({ year, month, day, yearKnown: false }) };
+    }
+    return { error: '請填寫出生年份，或填寫年齡。' };
+  }
+  function syncBirthPreview() {
+    const el = document.getElementById('birthPreview');
+    const { birth, error } = readBirthInputs();
+    el.textContent = error ? '' : (birth ? birthLabel({ birth }) : '');
+  }
+  ['birthYearInput','birthMonthInput','birthDayInput','ageInput'].forEach(id => {
+    document.getElementById(id).addEventListener('input', syncBirthPreview);
+  });
 
   function syncAttractionPills() {
     document.querySelectorAll('.attr-pill').forEach(p => {
@@ -247,6 +294,8 @@
     const heightCm = Number(heightSlider.value);
     const calculatedPersonality = calculatePersonality();
     const attractionsArr = Array.from(selectedAttractions);
+    const birthResult = readBirthInputs();
+    if (birthResult.error) { gameAlert(birthResult.error); return; }
 
     if (editingResidentId) {
       const resident = residents.find(r => r.id === editingResidentId);
@@ -260,6 +309,7 @@
       delete resident.favoriteFood; delete resident.dislikedFood;
       resident.moveStyle = selectedMoveStyle;
       resident.heightCm = heightCm;
+      resident.birth = birthResult.birth;
       // 舊存檔未有性格滑桿數值；未郁過滑桿就保留原本性格，避免一開編輯就被改寫
       if (editorPersonalityDirty || resident.traits) {
         resident.personality = calculatedPersonality;
@@ -287,6 +337,10 @@
       return;
     }
 
+    if (residents.length >= residentCap()) {
+      gameAlert(`已達到居民上限（${residentCap()} 位）。如裝置效能夠，可在存檔管理改為高配置後再新增。`);
+      return;
+    }
     const finalName = rawName || (creatingSelfMode ? '我' : `居民${residents.length + 1}號`);
     const personality = calculatedPersonality;
     const startPoint = randomIslandPoint(0.68);
@@ -302,6 +356,7 @@
       dislikedFoods: [...selectedDislikedFoods],
       moveStyle: selectedMoveStyle,
       heightCm,
+      birth: birthResult.birth,
       personality,
       traits: personality.traits,
       grid: cloneGrid(finalGrid),
