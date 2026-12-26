@@ -139,7 +139,7 @@
         setTimeout(()=>{
           if(!document.body.contains(stage))return;
           const chance=compatibilityChance(a,b),score=a.relationships?.[b.id]||0;
-          stage.innerHTML=`<div class="compat-faces"><canvas id="compatFaceA" width="96" height="96"></canvas><span>💞</span><canvas id="compatFaceB" width="96" height="96"></canvas></div><p><strong>${escapeHtml(getDisplayName(a))}</strong> × <strong>${escapeHtml(getDisplayName(b))}</strong></p><div class="compat-result">${chance}%</div><p>合拍度估算 · 目前關係：${getRelationshipStage(score)}（關係度 ${Math.round(score)}）</p><small>按性格、相識時間、互動次數、關係度和取向估算；不是保證，關係仍要慢慢發展。</small>`;
+          stage.innerHTML=`<div class="compat-faces"><canvas id="compatFaceA" width="96" height="96"></canvas><span>💞</span><canvas id="compatFaceB" width="96" height="96"></canvas></div><p><strong>${escapeHtml(getDisplayName(a))}</strong> × <strong>${escapeHtml(getDisplayName(b))}</strong></p><div class="compat-result">${chance}%</div><p>合拍度估算 · 目前關係：${getRelationshipStagePair(a, b, score)}（關係度 ${Math.round(score)}）</p><small>按性格、相識時間、互動次數、關係度和取向估算；不是保證，關係仍要慢慢發展。</small>`;
           drawPixelSprite(stage.querySelector('#compatFaceA').getContext('2d'),a.grid,a.gridW,a.gridH,8,4,80,88);
           drawPixelSprite(stage.querySelector('#compatFaceB').getContext('2d'),b.grid,b.gridW,b.gridH,8,4,80,88);
           button.disabled=false;button.textContent='💞 重新計算';
@@ -335,6 +335,7 @@
       selectedMoveStyle = normalizeMoveStyle(st.moveStyle); renderMoveStylePills();
       if (Number.isFinite(st.heightCm)) heightSlider.value = Math.max(Number(heightSlider.min), Math.min(Number(heightSlider.max), st.heightCm));
       if (st.traits) { setTraitSliders(st.traits); editorPersonalityDirty = true; }
+      setBirthInputs(st.birth || null);
     }
     renderLayerList(); syncCanvasSizeControls();
     setTimeout(() => { fitDrawCanvasToViewport(); renderDrawCanvas(); }, 30);
