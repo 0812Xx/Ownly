@@ -2924,3 +2924,8 @@
     .layer-panel-head > span { flex: 0 0 auto; }
     .size-popup { max-width: calc(100% - 76px); box-sizing: border-box; }
   }
+
+  /* 建造頁匯入掣：置中，唔要大方框 */
+  #buildingModal .ownly-import-row { display:flex; justify-content:center; align-items:center; margin:10px 0 4px; padding:0; border:none !important; background:transparent !important; box-shadow:none !important; }
+  /* 工具頁切換掣唔好被 grid 拉高 */
+  #btnToolPage { align-self:start; height:38px; min-height:38px; max-height:38px; }
