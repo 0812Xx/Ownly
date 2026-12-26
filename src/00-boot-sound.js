@@ -1,6 +1,6 @@
 (() => {
   const STORAGE_KEY = 'pixel_island_life_save_v1';
-  // 音效（Crisp Cozy，assets/sound 本地檔案）
+  // 音效（assets/sound 本地檔案）
   let soundMuted = localStorage.getItem('ownly_sound_muted') === '1';
   let bgmVolume = Number(localStorage.getItem('ownly_bgm_volume') ?? 60);
   let sfxVolume = Number(localStorage.getItem('ownly_sfx_volume') ?? 70);
