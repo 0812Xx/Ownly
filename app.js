@@ -3,7 +3,7 @@
    源碼喺 src/ 入面按模組拆開（清單見 src/modules.txt）。
    改完模組要跑：python3 tools/build.py
    模組：00-boot-sound.js, 01-core-state.js, 02-utils-relationships.js, 03-personality.js, 04-pixel-editor.js, 05-height.js, 06-creator.js, 07-guide-roster.js, 07b-parallel-worlds.js, 08-shop.js, 08b-buildings.js, 08c-saves-start.js, 09-scene-render.js, 10-resident-behaviour.js, 11-main-loop.js
-   源碼 sha256（前16位）：12889a87e0fd0062
+   源碼 sha256（前16位）：e017e3ea52475e45
    ============================================================ */
 (() => {
   const STORAGE_KEY = 'pixel_island_life_save_v1';
@@ -70,15 +70,23 @@
   let lastCoinTopUpDate = '';
   let hasPlayerSelf = false;
   let perfMode = null; // 'high' | 'low'，null = 未揀（第一次入 game 喺歡迎版面揀）
-  const PERF_RESIDENT_CAPS = { low: 24, high: 60 };
-  function residentCap() { return PERF_RESIDENT_CAPS[perfMode] || PERF_RESIDENT_CAPS.high; }
+  const PERF_RESIDENT_CAPS = { low: 24, standard: 40, high: 60 };
+  function residentCap() { return PERF_RESIDENT_CAPS[perfMode] || PERF_RESIDENT_CAPS.standard; }
+  function residentCapMessage() {
+    const mode = perfMode || recommendedPerfMode();
+    return mode === 'high'
+      ? `已達到居民人數上限（${residentCap()} 位），這已是最高配置。`
+      : `已達到${perfModeLabel(mode)}的居民上限（${residents.length} 位）。如裝置效能夠，可在存檔管理改為較高配置。`;
+  }
   function recommendedPerfMode() {
     const cores = navigator.hardwareConcurrency || 8;
     const mem = navigator.deviceMemory || 8;
-    return (cores <= 4 || mem <= 4) ? 'low' : 'high';
+    return (cores <= 4 || mem <= 4) ? 'low' : (cores >= 12 ? 'high' : 'standard');
   }
   function perfModeLabel(mode) {
-    return mode === 'low' ? `低配置（最多 ${PERF_RESIDENT_CAPS.low} 位居民）` : `高配置（最多 ${PERF_RESIDENT_CAPS.high} 位居民）`;
+    const names = { low: '低配置', standard: '標準配置', high: '高配置' };
+    const key = PERF_RESIDENT_CAPS[mode] ? mode : 'standard';
+    return `${names[key]}（最多 ${PERF_RESIDENT_CAPS[key]} 位居民）`;
   }
   let creatingSelfMode = false;
   let editingResidentId = null;
@@ -2223,7 +2231,7 @@
     }
 
     if (residents.length >= residentCap()) {
-      gameAlert(`已達到居民上限（${residentCap()} 位）。如裝置效能夠，可在存檔管理改為高配置後再新增。`);
+      gameAlert(residentCapMessage());
       return;
     }
     const finalName = rawName || (creatingSelfMode ? '我' : `居民${residents.length + 1}號`);
@@ -2340,7 +2348,7 @@
 
   document.getElementById('btnOpenCreator').addEventListener('click', () => {
     if (residents.length >= residentCap()) {
-      gameAlert(`已達到${perfModeLabel(perfMode || recommendedPerfMode())}的居民上限（${residents.length} 位）。如裝置效能夠，可在存檔管理改為高配置。`);
+      gameAlert(residentCapMessage());
       return;
     }
     openCreator(false);
@@ -2894,7 +2902,7 @@
     }
     placingGiftId = gift.id;
     giftModal.classList.remove('open');
-    document.getElementById('placementText').textContent = `點擊「${currentWorldName()}」任何位置放置${gift.name}（背包有 ${inventory[gift.id]} 件）`;
+    document.getElementById('placementText').textContent = `點擊居民直接投餵，點擊地面則放置${gift.name}（背包有 ${inventory[gift.id]} 件）`;
     document.getElementById('placementBanner').classList.add('visible');
     dragGhost.textContent = `📍 放置：${gift.name}`;
     dragGhost.style.display = 'block';
@@ -2926,7 +2934,7 @@
         <div class="gift-owned">背包：${owned} 件</div>
         <div class="gift-actions">
           <button class="pixel-btn small primary buy-btn" data-shop-buy="${g.id}" ${coins < g.price ? 'disabled' : ''}>購買</button>
-          <button class="pixel-btn small success" data-shop-place="${g.id}" ${owned <= 0 ? 'disabled' : ''}>投放到島上</button>
+          <button class="pixel-btn small success" data-shop-place="${g.id}" ${owned <= 0 ? 'disabled' : ''}>投放／投餵</button>
         </div>
       </div>
     `;
@@ -3001,6 +3009,15 @@
       return false;
     }
     inventory[gift.id] -= 1;
+    // 單一投放操作：點中居民附近直接投餵，否則放到地面
+    const target = visibleResidents()
+      .filter(r => !r.insideBuildingUid)
+      .sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
+    if (target && Math.hypot(target.x - wx, target.y - (wy + 14)) < 30) {
+      applyItemToResident(target, gift, '🎁 你將「' + gift.name + '」直接送給');
+      renderShop();
+      return true;
+    }
     const clamped = clampToIsland(wx, wy, 0.9);
     const clampedX = clamped.x;
     const clampedY = clamped.y;
