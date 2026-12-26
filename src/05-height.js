@@ -37,7 +37,7 @@
     if (existingSample.length === 0) {
       hintEl.textContent = '目前島上尚無其他居民，此處顯示標準公分刻度';
     } else {
-      hintEl.textContent = `最多同框三人：2 位現有居民＋正在設定的一位；人多時自動挑身高最接近的 2 位`;
+      hintEl.textContent = `最多同框三人：${existingSample.length} 位現有居民＋正在設定的一位；人多時自動挑身高最接近的 2 位`;
     }
 
     const items = [
