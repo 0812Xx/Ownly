@@ -2940,3 +2940,37 @@
   button:focus:not(:focus-visible), select:focus:not(:focus-visible), input:focus:not(:focus-visible), textarea:focus:not(:focus-visible) {
     outline: none !important;
   }
+
+  /* 2026-12-27 手機實測修正 */
+  @media (max-width: 720px) {
+    /* 居民說明卡置中（之前被 right 錨定推偏） */
+    #followCard {
+      left: 50% !important; right: auto !important;
+      width: min(420px, calc(100vw - 24px)) !important;
+      transform: translateX(-50%) !important;
+      box-sizing: border-box;
+    }
+    #followCard:not(.visible) { transform: translateX(calc(-50% + 24px)) !important; }
+    /* 創造器工具列：5 欄兩行均分，唔再第三行剩一個掣 */
+    #creatorModal #canvasViewport #drawingToolsArea {
+      height: auto !important; align-items: center !important; padding: 8px !important;
+    }
+    #drawingToolsArea .tool-row {
+      grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+      grid-template-rows: 44px 44px !important; gap: 6px !important;
+    }
+    #drawingToolsArea .tool-row .pixel-btn {
+      height: 44px !important; min-height: 44px !important;
+      border-radius: 14px !important; font-size: 17px !important;
+    }
+    #drawingToolsArea #btnToolPage {
+      flex: 0 0 40px !important; width: 40px !important;
+      height: 94px !important; min-height: 94px !important; max-height: 94px !important;
+      align-self: center !important; border-radius: 14px !important;
+    }
+  }
+  @media (min-width: 821px) {
+    /* 桌面放大畫布掣返右上角，唔同工具欄貼埋 */
+    #btnExpandCanvas { top: 12px !important; right: 12px !important; z-index: 9; }
+    #creatorModal #canvasViewport:has(> #layerToolRail.left) #btnExpandCanvas { right: 12px !important; left: auto !important; }
+  }
