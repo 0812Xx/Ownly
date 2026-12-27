@@ -46,7 +46,7 @@
           <option value="social">💞 居民／關係</option>
           <option value="personality">🧠 居民性格派別</option>
         </select>
-          <button class="pixel-btn small" id="btnCloseLogDiary">✕</button>
+          <button class="pixel-btn small" id="btnCloseLogDiary" aria-label="關閉" title="關閉">✕</button>
         </div>
       </div>
       <div class="log-diary-toolbar">
@@ -67,7 +67,7 @@
     <div class="modal-window pixel-box time-mode-box">
       <div class="modal-title-row">
         <h2>🕰️ 小島時間模式</h2>
-        <button class="pixel-btn small" id="btnCloseTimeMode">✕</button>
+        <button class="pixel-btn small" id="btnCloseTimeMode" aria-label="關閉" title="關閉">✕</button>
       </div>
       <p class="shop-hint">影子的方向與長度會隨太陽位置改變：早上向西、正午最短、黃昏向東；夜晚則變成柔和的月光影。</p>
       <div class="time-mode-grid">
@@ -102,7 +102,7 @@
     <div class="modal-window pixel-box world-picker-box">
       <div class="modal-title-row">
         <h2>🌍 選擇小島世界</h2>
-        <button class="pixel-btn small" id="btnCloseWorldPicker">✕</button>
+        <button class="pixel-btn small" id="btnCloseWorldPicker" aria-label="關閉" title="關閉">✕</button>
       </div>
       <p class="shop-hint">全民島包含所有居民；平行島只包含已分組的居民，位置與關係會分開發展。</p>
       <div id="worldPickerList"></div>
@@ -200,7 +200,7 @@
     <div class="modal-window pixel-box island-expand-box">
       <div class="modal-title-row">
         <h2>⛏️ 地形編輯／擴島</h2>
-        <button class="pixel-btn small" id="btnCloseIslandExpand">✕</button>
+        <button class="pixel-btn small" id="btnCloseIslandExpand" aria-label="關閉" title="關閉">✕</button>
       </div>
       <p class="shop-hint">不再將整個島嶼均勻放大。你可以沿海岸圈地：在海邊拖動筆刷，逐塊填出新土地；也可以挖走不想要的海岸，慢慢塑造自己的島嶼形狀。</p>
       <div class="terrain-choice-grid">
@@ -438,15 +438,15 @@
 
           <div id="drawingToolsArea">
             <div class="tool-row">
-              <button class="pixel-btn small tool-btn active" data-tool="pen">✎</button>
-              <button class="pixel-btn small tool-btn" data-tool="eraser">⌫</button>
-              <button class="pixel-btn small tool-btn" data-tool="fill">◧</button>
-              <button class="pixel-btn small tool-btn" data-tool="picker">◎</button>
+              <button class="pixel-btn small tool-btn active" data-tool="pen" aria-label="畫筆" title="畫筆"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 17.2V21h3.8L17.9 9.9l-3.8-3.8L3 17.2zM20.7 7.1a1 1 0 0 0 0-1.4l-2.4-2.4a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8 1.8-1.8z" fill="currentColor"/></svg></button>
+              <button class="pixel-btn small tool-btn" data-tool="eraser" aria-label="橡皮擦" title="橡皮擦"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M16.2 3.8 20.2 7.8a2 2 0 0 1 0 2.8l-7.4 7.4H5.6L3 15.4a2 2 0 0 1 0-2.8l8.8-8.8a2 2 0 0 1 2.8 0l1.6 1.6zM8 20h13v2H8z" fill="currentColor"/></svg></button>
+              <button class="pixel-btn small tool-btn" data-tool="fill" aria-label="填色" title="填色"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2.7 4.5 10.2a2 2 0 0 0 0 2.8l2 2a2 2 0 0 0 2.8 0l7.5-7.5a2 2 0 0 0 0-2.8l-2-2a2 2 0 0 0-2.8 0zM19 14c1.7 2 2.5 3.4 2.5 4.7A2.6 2.6 0 0 1 19 21a2.6 2.6 0 0 1-2.5-2.3c0-1.3.8-2.7 2.5-4.7z" fill="currentColor"/></svg></button>
+              <button class="pixel-btn small tool-btn" data-tool="picker" aria-label="吸色" title="吸色"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20.6 3.4a2 2 0 0 0-2.8 0l-6.4 6.4-3.2-.7 1.4 1.4-5 5V19h3.5l5-5 1.4 1.4-.7-3.2 6.4-6.4a2 2 0 0 0 .4-2.4z" fill="currentColor"/></svg></button>
               <button class="pixel-btn small" id="btnAutoOutline" title="自動描邊（使用目前選取的顏色）" aria-label="自動描邊">描</button>
-              <button class="pixel-btn small" id="btnToggleMirror">◐</button>
-              <button class="pixel-btn small" id="btnUndo">↩</button>
-              <button class="pixel-btn small" id="btnRedo">↪</button>
-              <button class="pixel-btn small" id="btnClearCanvas">✕</button>
+              <button class="pixel-btn small" id="btnToggleMirror" aria-label="左右對稱繪圖" title="左右對稱繪圖"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M11 3v18H9V3h2zm4 0v18h-2V3h2zM7 7 3 12l4 5V7zm10 0v10l4-5-4-5z" fill="currentColor"/></svg></button>
+              <button class="pixel-btn small" id="btnUndo" aria-label="復原" title="復原"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5 3 11l6 6v-4h5a5 5 0 0 1 5 5v1h2v-1a7 7 0 0 0-7-7H9V5z" fill="currentColor"/></svg></button>
+              <button class="pixel-btn small" id="btnRedo" aria-label="重做" title="重做"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m15 5 6 6-6 6v-4h-5a5 5 0 0 0-5 5v1H3v-1a7 7 0 0 1 7-7h5V5z" fill="currentColor"/></svg></button>
+              <button class="pixel-btn small" id="btnClearCanvas" aria-label="清除畫布" title="清除畫布"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 7h12l-1 14H7L6 7zm3-4h6l1 2h4v2H4V5h4l1-2z" fill="currentColor"/></svg></button>
             </div>
             <div class="palette-grid" id="paletteContainer">
               <label class="custom-color-swatch" title="自訂顏色"><input type="color" id="customColorPicker" value="#ff595e" aria-label="自訂顏色" /></label>
@@ -750,10 +750,10 @@
           <input type="text" id="buildingNameInput" class="text-input" maxlength="18" placeholder="例如：星空小屋" />
           <label>工具</label>
           <div class="tool-row">
-            <button class="pixel-btn small building-tool-btn active" data-tool="pen">✎</button>
-            <button class="pixel-btn small building-tool-btn" data-tool="eraser">⌫</button>
-            <button class="pixel-btn small building-tool-btn" data-tool="fill">◧</button>
-            <button class="pixel-btn small building-tool-btn" data-tool="picker">◎</button>
+            <button class="pixel-btn small building-tool-btn active" data-tool="pen" aria-label="畫筆" title="畫筆"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 17.2V21h3.8L17.9 9.9l-3.8-3.8L3 17.2zM20.7 7.1a1 1 0 0 0 0-1.4l-2.4-2.4a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8 1.8-1.8z" fill="currentColor"/></svg></button>
+            <button class="pixel-btn small building-tool-btn" data-tool="eraser" aria-label="橡皮擦" title="橡皮擦"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M16.2 3.8 20.2 7.8a2 2 0 0 1 0 2.8l-7.4 7.4H5.6L3 15.4a2 2 0 0 1 0-2.8l8.8-8.8a2 2 0 0 1 2.8 0l1.6 1.6zM8 20h13v2H8z" fill="currentColor"/></svg></button>
+            <button class="pixel-btn small building-tool-btn" data-tool="fill" aria-label="填色" title="填色"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2.7 4.5 10.2a2 2 0 0 0 0 2.8l2 2a2 2 0 0 0 2.8 0l7.5-7.5a2 2 0 0 0 0-2.8l-2-2a2 2 0 0 0-2.8 0zM19 14c1.7 2 2.5 3.4 2.5 4.7A2.6 2.6 0 0 1 19 21a2.6 2.6 0 0 1-2.5-2.3c0-1.3.8-2.7 2.5-4.7z" fill="currentColor"/></svg></button>
+            <button class="pixel-btn small building-tool-btn" data-tool="picker" aria-label="吸色" title="吸色"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20.6 3.4a2 2 0 0 0-2.8 0l-6.4 6.4-3.2-.7 1.4 1.4-5 5V19h3.5l5-5 1.4 1.4-.7-3.2 6.4-6.4a2 2 0 0 0 .4-2.4z" fill="currentColor"/></svg></button>
             <button class="pixel-btn small" id="btnBuildingAutoOutline" title="自動描邊（使用目前選取的顏色）" aria-label="自動描邊">描</button>
           </div>
           <label>顏色</label>
@@ -761,9 +761,9 @@
             <input type="color" id="buildingColorPicker" value="#e63946" title="自訂顏色" style="width:32px; height:28px; border:2px solid #3d2c2e; padding:0; cursor:pointer;" />
           </div>
           <div class="tool-row">
-            <button class="pixel-btn small" id="btnBuildingUndo">↩</button>
-            <button class="pixel-btn small" id="btnBuildingRedo">↪</button>
-            <button class="pixel-btn small" id="btnBuildingClear">✕</button>
+            <button class="pixel-btn small" id="btnBuildingUndo" aria-label="復原" title="復原"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5 3 11l6 6v-4h5a5 5 0 0 1 5 5v1h2v-1a7 7 0 0 0-7-7H9V5z" fill="currentColor"/></svg></button>
+            <button class="pixel-btn small" id="btnBuildingRedo" aria-label="重做" title="重做"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m15 5 6 6-6 6v-4h-5a5 5 0 0 0-5 5v1H3v-1a7 7 0 0 1 7-7h5V5z" fill="currentColor"/></svg></button>
+            <button class="pixel-btn small" id="btnBuildingClear" aria-label="清除畫布" title="清除畫布"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 7h12l-1 14H7L6 7zm3-4h6l1 2h4v2H4V5h4l1-2z" fill="currentColor"/></svg></button>
           </div>
           <button class="pixel-btn success" id="btnSaveBlueprint" style="width:100%; padding:11px;">💾 儲存藍圖並放置</button>
           <div class="tool-row" style="margin-top:8px;">
@@ -775,6 +775,6 @@
     </div>
   </div>
 
-<script src="app.js?v=202612270800"></script>
+<script src="app.js?v=202612270835"></script>
 </body>
 </html>
