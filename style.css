@@ -2974,3 +2974,13 @@
     #btnExpandCanvas { top: 12px !important; right: 12px !important; z-index: 9; }
     #creatorModal #canvasViewport:has(> #layerToolRail.left) #btnExpandCanvas { right: 12px !important; left: auto !important; }
   }
+  @media (min-width: 561px) and (max-width: 820px) {
+    /* 平板直向工具列同手機一樣 5 欄兩行，唔好拉成闊藥丸 */
+    #creatorModal #canvasViewport #drawingToolsArea { height: auto !important; align-items: center !important; }
+    #drawingToolsArea .tool-row {
+      grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+      grid-template-rows: 44px 44px !important; gap: 6px !important;
+    }
+    #drawingToolsArea .tool-row .pixel-btn { height: 44px !important; min-height: 44px !important; border-radius: 14px !important; }
+    #drawingToolsArea #btnToolPage { height: 94px !important; min-height: 94px !important; max-height: 94px !important; align-self: center !important; }
+  }
