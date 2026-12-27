@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OWNLY 素材轉 PNG</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; background:linear-gradient(180deg,#bfe9ff,#fff7dd); color:#4a3428; min-height:100vh; }
+  main { max-width:760px; margin:0 auto; padding:28px 18px 48px; }
+  h1 { margin:0 0 6px; font-size:28px; letter-spacing:1px; }
+  p { line-height:1.7; }
+  .sub { margin:0 0 20px; color:#7a5c3e; }
+  #drop { border:3px dashed rgba(240,125,18,.65); border-radius:20px; background:rgba(255,255,255,.75); padding:34px 18px; text-align:center; cursor:pointer; }
+  #drop.over { background:#fff3d6; border-color:#f07d12; }
+  #drop strong { font-size:18px; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:16px 0; }
+  select, button { font:inherit; font-weight:800; border-radius:12px; border:2px solid rgba(93,64,28,.45); padding:9px 14px; background:#fff; color:#4a3428; cursor:pointer; }
+  button.primary { background:#f07d12; border-color:#c45f00; color:#fff; }
+  #results { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:14px; margin-top:18px; }
+  .card { background:rgba(255,255,255,.9); border:2px solid rgba(245,166,35,.5); border-radius:18px; padding:14px; text-align:center; }
+  .card canvas { max-width:100%; height:auto; image-rendering:pixelated; background:repeating-conic-gradient(#e8e2d4 0 25%,#fffdf6 0 50%) 0 0/16px 16px; border-radius:10px; }
+  .card .name { font-weight:900; margin:10px 0 2px; word-break:break-all; }
+  .card .meta { color:#8a6d3b; font-size:13px; margin-bottom:10px; }
+  .error { background:#ffe3e3; border:2px solid #e58a8a; border-radius:14px; padding:12px 14px; margin-top:12px; line-height:1.6; }
+  .note { color:#7a5c3e; font-size:14px; }
+  a { color:#d96a00; font-weight:800; }
+</style>
+</head>
+<body>
+<main>
+  <h1>OWNLY 素材轉 PNG</h1>
+  <p class="sub">把你在 <a href="https://0812xx.github.io/Ownly/">OWNLY</a> 匯出的 <code>.ownly</code> 素材（居民、建築、裝飾、室內繪畫）轉成透明背景 PNG。檔案只會在你的瀏覽器內處理，不會上傳。</p>
+
+  <div id="drop" role="button" tabindex="0" aria-label="選擇 .ownly 檔案">
+    <strong>把 .ownly 檔案拖到這裏</strong><br>或按一下選擇檔案（可一次選多個）
+  </div>
+  <input id="file" type="file" accept=".ownly,application/json" multiple hidden>
+
+  <div class="row">
+    <label for="scale"><strong>放大倍數</strong></label>
+    <select id="scale">
+      <option value="1">1×（原始像素）</option>
+      <option value="4">4×</option>
+      <option value="8">8×</option>
+      <option value="16" selected>16×（建議）</option>
+      <option value="32">32×</option>
+    </select>
+    <button id="downloadAll" class="primary" hidden>全部下載 PNG</button>
+  </div>
+
+  <div id="errors"></div>
+  <div id="results"></div>
+  <p class="note">室內模板只會轉換其中的自繪部分，預設家具不會包含在 PNG 內。你自己繪製的作品，權利歸你所有。</p>
+</main>
+<script>
+(function () {
+  var drop = document.getElementById('drop');
+  var input = document.getElementById('file');
+  var scaleSel = document.getElementById('scale');
+  var results = document.getElementById('results');
+  var errors = document.getElementById('errors');
+  var downloadAll = document.getElementById('downloadAll');
+  var items = []; // {name, grid}
+  var TYPE_NAMES = { resident: '居民', building: '建築', decor: '裝飾', 'interior-template': '室內模板' };
+
+  function checksum(text) {
+    var hash = 0x811c9dc5;
+    for (var i = 0; i < text.length; i++) { hash ^= text.charCodeAt(i); hash = Math.imul(hash, 0x01000193); }
+    return (hash >>> 0).toString(16).padStart(8, '0');
+  }
+  function validGrid(grid) {
+    if (!grid || grid.__grid !== 1 || !Array.isArray(grid.palette)) return false;
+    if (!(grid.w >= 1 && grid.w <= 64 && grid.h >= 1 && grid.h <= 64)) return false;
+    if (!grid.palette.every(function (c) { return /^#[0-9a-fA-F]{6}$/.test(c); })) return false;
+    var cells = String(grid.cells || '').split(',').map(Number);
+    return cells.length === grid.w * grid.h &&
+      cells.every(function (v) { return Number.isInteger(v) && v >= -1 && v < grid.palette.length; });
+  }
+  function showError(msg) {
+    var div = document.createElement('div');
+    div.className = 'error';
+    div.textContent = msg;
+    errors.appendChild(div);
+  }
+  function drawToCanvas(item, scale) {
+    var grid = item.grid;
+    var cells = String(grid.cells).split(',').map(Number);
+    var canvas = document.createElement('canvas');
+    canvas.width = grid.w * scale;
+    canvas.height = grid.h * scale;
+    var ctx = canvas.getContext('2d');
+    for (var y = 0; y < grid.h; y++) {
+      for (var x = 0; x < grid.w; x++) {
+        var v = cells[y * grid.w + x];
+        if (v < 0) continue;
+        ctx.fillStyle = grid.palette[v];
+        ctx.fillRect(x * scale, y * scale, scale, scale);
+      }
+    }
+    return canvas;
+  }
+  function safeName(name) {
+    return String(name || 'ownly').replace(/[\\/:*?"<>|]/g, '_').trim() || 'ownly';
+  }
+  function download(item) {
+    var scale = Number(scaleSel.value) || 16;
+    drawToCanvas(item, scale).toBlob(function (blob) {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = safeName(item.name) + '.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }, 'image/png');
+  }
+  function render() {
+    results.innerHTML = '';
+    downloadAll.hidden = items.length < 2;
+    items.forEach(function (item) {
+      var card = document.createElement('div');
+      card.className = 'card';
+      card.appendChild(drawToCanvas(item, Math.max(1, Math.floor(160 / Math.max(item.grid.w, item.grid.h)))));
+      var name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = item.name;
+      var meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = (TYPE_NAMES[item.assetType] || item.assetType) + '・' + item.grid.w + '×' + item.grid.h + ' 格';
+      var btn = document.createElement('button');
+      btn.className = 'primary';
+      btn.textContent = '下載 PNG';
+      btn.addEventListener('click', function () { download(item); });
+      card.appendChild(name);
+      card.appendChild(meta);
+      card.appendChild(btn);
+      results.appendChild(card);
+    });
+  }
+  function handleFile(file) {
+    return file.text().then(function (text) {
+      var payload;
+      try { payload = JSON.parse(text); } catch (e) { throw new Error('不是 OWNLY 素材檔'); }
+      if (!payload || payload.format !== 'OWNLY_ASSET') throw new Error('格式識別碼不正確，只接受 OWNLY 匯出的 .ownly 檔案');
+      if (payload.version !== 1) throw new Error('不支援的格式版本（' + payload.version + '）');
+      if (!TYPE_NAMES[payload.assetType]) throw new Error('未知的素材類型');
+      // 與遊戲匯出時相同的校驗方式：checksum 欄位以 undefined 計
+      var checkObj = Object.assign({}, payload, { checksum: undefined });
+      if (payload.checksum !== checksum(JSON.stringify(checkObj))) throw new Error('校驗碼不正確，檔案可能已損壞或被修改');
+      var grid = payload.data && payload.data.grid;
+      if (!grid) throw new Error('這個檔案沒有自繪圖案可轉換（例如只用了預設家具的室內模板）');
+      if (!validGrid(grid)) throw new Error('像素尺寸或顏色資料不符合規定');
+      items.push({ name: String(payload.name || '未命名素材'), assetType: payload.assetType, grid: grid });
+    }).catch(function (err) {
+      showError('「' + file.name + '」轉換失敗：' + err.message + '。');
+    });
+  }
+  function handleFiles(list) {
+    errors.innerHTML = '';
+    var files = Array.prototype.slice.call(list || []);
+    Promise.all(files.map(handleFile)).then(render);
+  }
+  drop.addEventListener('click', function () { input.click(); });
+  drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+  input.addEventListener('change', function () { handleFiles(input.files); input.value = ''; });
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); });
+  });
+  drop.addEventListener('drop', function (e) { handleFiles(e.dataTransfer.files); });
+  downloadAll.addEventListener('click', function () {
+    items.forEach(function (item, i) { setTimeout(function () { download(item); }, i * 350); });
+  });
+})();
+</script>
+</body>
+</html>
