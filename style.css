@@ -3006,3 +3006,9 @@
     }
     #creatorModal .color-swatch.active { transform: scale(1.04) !important; }
   }
+  /* 選中色塊橙框唔好俾外框裁走：唔放大、框貼邊、格內留邊距 */
+  .color-swatch.selected, .custom-color-swatch.selected {
+    transform: none !important; outline: 3px solid #f07d12 !important; outline-offset: 1px !important;
+    position: relative; z-index: 2;
+  }
+  #drawingToolsArea .palette-grid { padding: 4px !important; overflow: visible !important; box-sizing: border-box; }
