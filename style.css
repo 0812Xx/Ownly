@@ -2519,6 +2519,7 @@
   .credits-row span { color:#8a6d3b; font-weight:800; font-size:13px; letter-spacing:2px; }
   .credits-row strong { font-size:17px; }
   .credits-note { margin:20px 0 6px; color:#8a6d3b; font-weight:700; }
+  .credits-link { color:#e06a00; font-weight:900; font-size:15px; text-decoration:underline; text-underline-offset:3px; word-break:break-all; text-align:right; }
   /* 左邊選單掣 + 三粒掣向下延伸動畫 */
   #sideIconBar { top:74px; }
   #btnShowMenu { font-size:21px; font-weight:900; color:#8a5a12; }
