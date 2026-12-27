@@ -2933,3 +2933,10 @@
   /* 提示文字手機電腦兼容：最細12px，桌面略放大 */
   .shop-hint { font-size: clamp(12px, 1.6vw, 13.5px); line-height: 1.55; }
   .tool-btn svg, .building-tool-btn svg { display:block; margin:auto; }
+  /* 鍵盤 focus 指示：Tab 移動時顯示框，滑鼠/觸控唔顯示 */
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+    outline: 3px solid #f59e0b !important; outline-offset: 2px !important;
+  }
+  button:focus:not(:focus-visible), select:focus:not(:focus-visible), input:focus:not(:focus-visible), textarea:focus:not(:focus-visible) {
+    outline: none !important;
+  }
